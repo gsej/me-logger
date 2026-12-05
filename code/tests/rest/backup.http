@@ -1,0 +1,42 @@
+### Get backup data (all users, event types and events, archived and deleted included)
+GET http://localhost:5200/api/backup
+Content-Type: application/json
+X-Api-Key: apikey
+
+### Restore data (replaces the whole database)
+POST http://localhost:5200/api/backup/restore
+Content-Type: application/json
+X-Api-Key: apikey
+
+{
+  "users": [
+    { "userId": "ApiUser" }
+  ],
+  "eventTypes": [
+    {
+      "eventTypeId": "3f0c6d0e-4f7a-4f37-9d55-0d5a7e8c1a01",
+      "userId": "ApiUser",
+      "name": "Took laxative",
+      "hasQuantity": true,
+      "quantityLabel": "pills",
+      "defaultQuantity": 2,
+      "hasText": false,
+      "textLabel": null,
+      "sortOrder": 0,
+      "archived": false
+    }
+  ],
+  "events": [
+    {
+      "eventId": "955c82e8-124a-427b-9160-358db7e51e41",
+      "userId": "ApiUser",
+      "occurredAt": "2026-12-05T07:23:29Z",
+      "eventTypeId": "3f0c6d0e-4f7a-4f37-9d55-0d5a7e8c1a01",
+      "description": "Took laxative",
+      "quantity": 2,
+      "text": null,
+      "notes": null,
+      "deleted": false
+    }
+  ]
+}

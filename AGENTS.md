@@ -1,0 +1,115 @@
+# AGENTS.md
+
+Guidance for working in this repo. Architecture and deployment are documented in
+`README.md` — this file focuses on how to build/test/run and the conventions and
+gotchas that aren't obvious from the code.
+
+## What this is
+
+A personal event logger: each user records when things happen, either as one of their own
+event types (optionally with a whole-number quantity) or as free text, each with optional
+notes. Started from `me-glipper` (a GLP-1 dose tracker, itself forked from the weight
+tracker `me-tracker`); the structure and tooling are inherited from there — treat it as
+production software. Clean, reusable patterns (test scaffolding, clear layering) are valued.
+
+## Layout
+
+- `code/dotnet/` — ASP.NET Core Web API (`Api/`) + xUnit tests (`Tests/`), `me-logger.sln`.
+- `code/angular/` — Angular PWA frontend.
+- `code/tests/rest/` — `.http` files for hitting the API by hand.
+
+## Toolchain (current)
+
+- **.NET 10** (`net10.0`) — both `Api` and `Tests`.
+- **Angular 22**, **TypeScript ~6.0**. Uses the `@angular/build` application builder.
+- **Node**: Angular 22 requires Node ≥ 22.22.3 (or ≥24.15.0 / ≥26). The frontend image builds with `node:22`.
+- **`@angular/build` must track the Angular major** — after `ng update` it can get
+  pinned to a newer major than core (e.g. 22 while on 19); fix it to match.
+
+## Common commands
+
+Backend (from `code/dotnet/`):
+```bash
+dotnet build
+dotnet test                     # xUnit
+dotnet run --project Api        # local API on http://localhost:5200
+```
+
+Frontend (from `code/angular/`):
+```bash
+npm start                       # ng serve on http://localhost:4200
+npm run build                   # output to dist/me-logger/browser
+npx ng test --watch=false --browsers=ChromeHeadless
+```
+
+Local dev: the API's `appsettings.json` uses a local SQLite file and an API key
+of `apikey` (user `ApiUser`). The Angular app's `apiUrl` and UI git hash are
+build-time constants (`ng build --define API_URL=… --define GIT_HASH=…`, see
+`src/build-constants.d.ts`). Without them, as in local dev, it uses
+`http://localhost:5200` and `local`.
+New app versions are announced by an update banner (`AppUpdateService`, via
+`SwUpdate`), which also checks for updates when the app returns to the foreground.
+The service worker is off in `ng serve`, so the banner never shows in local dev.
+
+## Testing conventions
+
+- **xUnit + AwesomeAssertions** (a FluentAssertions fork — do **not** add
+  FluentAssertions) + **NSubstitute** for mocks.
+- **Integration tests** use `Tests/Integration/ApiTestFactory.cs` — a
+  `WebApplicationFactory<Program>` that runs the API in-process against a
+  throwaway temp SQLite file, with test API keys for users `alice`/`bob`. Reuse
+  it for any endpoint/auth/per-user-scoping test. `Program` is a non-static
+  class specifically so it can be the factory's entry point.
+- **Repository tests** (`Tests/DataAccess/`) run against a temp SQLite file per
+  test class.
+- Angular: the default CLI scaffold specs were removed. There are currently **no**
+  Angular specs, so `ng test` errors with `TS18003` until a real spec is added.
+  There's no CI: the frontend is only compiled when the box builds its Docker image.
+
+## Domain / API notes
+
+- **Event types** (`EventTypes` table, `/api/event-types`) belong to a user: `Name`,
+  `HasQuantity` with an optional `QuantityLabel` (e.g. "pills") and `DefaultQuantity` (≥ 1;
+  the Log page pre-fills it, and with none the box starts empty), `HasText` with an optional
+  `TextLabel` (e.g. "Which food?"; the input is distinct from `Notes`), `SortOrder` (the Log page's order) and `Archived`. `DELETE` **archives** a type rather than
+  deleting it, because events refer to it; `PUT` with `archived: false` restores it. `GET`
+  returns only active types unless `?includeArchived=true`. Two active types of one user
+  can't share a name (ignoring case): that is a `409`. The label and default fields are
+  only kept while their `Has…` flag is on; the API clears them otherwise.
+- **Events** (`Events` table, `/api/events`): `OccurredAt` (defaults to now on the server
+  when the request leaves it out), `EventTypeId` (NULL for a free-text event),
+  `Description`, `Quantity` and `Notes`. For a typed event the server copies the type's
+  name into `Description`, so renaming a type later doesn't rewrite history. A type with a
+  quantity needs a whole number ≥ 1; anything else must have no quantity (else `400`).
+  `Text` is optional (blank is stored as `NULL`) and only allowed for a type with
+  `HasText`; free-text events use `Description` instead. Only
+  unarchived types of the caller can be logged. `Events.EventTypeId` is a foreign key,
+  enforced because every repository adds `Foreign Keys=True` to its connection string
+  (`ConnectionStrings.WithForeignKeys`).
+- **API-key auth** via the `X-API-Key` header (`ApiKeyAuthFilter`); keys come from
+  the `ApiKeys` config value. Every request is scoped to the key's `UserId`.
+- **Per-user isolation** is a real invariant — repositories filter by `userId`;
+  one user must never read another's data. Keep it covered by tests.
+- **Events are soft-deleted** (a `Deleted` flag); normal reads exclude them, the
+  backup endpoint reads everything. Backups (`GET /api/backup`, `POST /api/backup/restore`)
+  hold users, event types (archived too) and events (deleted too); a restore replaces the
+  whole database.
+- **Notes** are optional free text, capped at 500 chars (via `[MaxLength]` on the request
+  records; `[ApiController]` turns that into an automatic `400`), with empty/whitespace
+  normalised to `NULL` in the repository (`TextValues.NullIfBlank`). Use the name
+  **`Notes`** consistently — never `Comment`.
+- **Schema changes are DbUp migrations** — numbered SQL scripts in `Api/Migrations/`
+  (`0002_AddSomething.sql`, …), embedded in the assembly and run in filename order on
+  startup by `DataAccess.DatabaseMigrator` (also in the integration and repository
+  tests). Applied scripts are recorded in the `SchemaVersions` table. **Never edit a
+  script once it has been deployed** — add a new one. Startup fails if a script fails,
+  so a bad migration fails the deploy's health check. SQLite's `ALTER TABLE` can only
+  add, rename and drop columns; changing a column's type or constraints needs a table
+  rebuild (create new table, copy rows, drop old, rename).
+- **Dates are stored/returned as UTC** regardless of server timezone (there's a
+  regression test guarding this) — preserve that when touching the data layer.
+- SQLite persistence stores dates as ISO `"O"` (so they sort correctly as text).
+
+## Conventions
+
+- The `TODO` file at the repo root tracks ongoing work and known issues.

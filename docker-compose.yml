@@ -1,0 +1,41 @@
+# Deployment compose for the Proxmox LXC.
+#
+# Uses absolute paths to the data/secret location that Ansible provisions on the
+# box (/opt/me-logger-data). For local dev run the API directly with
+# `dotnet run --project code/dotnet/Api` instead of this compose.
+#
+# Run (Ansible does this): docker compose up -d --build
+# GIT_HASH is supplied for interpolation via an --env-file (see the Ansible role).
+services:
+  api:
+    build:
+      context: ./code/dotnet/Api
+      dockerfile: Dockerfile
+      args:
+        GIT_HASH: ${GIT_HASH:-unknown}
+    ports:
+      - "5200:8080"
+    env_file:
+      # API keys — delivered by Ansible, on the container rootfs (not the mount).
+      - /opt/me-logger-data/.env
+    environment:
+      - ASPNETCORE_URLS=http://+:8080
+      - SqliteConnectionString=Data Source=/app/database/me-logger.db
+    volumes:
+      # Dedicated persistent mount (Terraform). The DB lives here and survives
+      # Docker container rebuilds (not destroying the LXC); seeded empty by the app, real data restored via the
+      # API restore endpoint out-of-band.
+      - /opt/me-logger-data/database:/app/database
+    restart: always
+
+  # The Angular frontend, served by nginx. home-proxy sends /api/* on
+  # me-logger.gsej.co.uk to the api service above and everything else here.
+  web:
+    build:
+      context: ./code/angular
+      dockerfile: Dockerfile
+      args:
+        GIT_HASH: ${GIT_HASH:-unknown}
+    ports:
+      - "5201:80"
+    restart: always

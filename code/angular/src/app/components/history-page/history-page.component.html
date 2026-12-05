@@ -1,0 +1,73 @@
+@let days = (days$ | async) ?? [];
+@let labels = labels$ | async;
+@let error = error$ | async;
+@let isLoading = isLoading$ | async;
+
+<div class="w-full h-[calc(100%-3rem)] flex flex-col">
+  <h2 class="text-xl font-bold text-blue-500 mb-[18px] text-center pt-2.5">History</h2>
+
+  <div class="w-full flex-1 overflow-y-auto min-h-0 px-4 pb-4">
+    @if (error) {
+      <div class="bg-red-100 border border-red-400 text-red-700 px-4 py-3 rounded mb-4">
+        <p>{{ error }}</p>
+        <button class="mt-2 bg-red-500 hover:bg-red-600 text-white py-1 px-3 rounded text-sm" (click)="retry()">
+          Try again
+        </button>
+      </div>
+    }
+    @if (deleteError) {
+      <div class="bg-red-100 border border-red-400 text-red-700 px-4 py-3 rounded mb-4 text-sm">{{ deleteError }}</div>
+    }
+
+    @if (!error) {
+      @for (group of days; track group.day) {
+        <h3 class="text-sm font-semibold text-gray-600 mt-2 mb-2">{{ group.day | date: "EEEE d MMMM y" }}</h3>
+        <div class="space-y-2 mb-4">
+          @for (event of group.events; track event.eventId) {
+            <div class="bg-white rounded-lg shadow-sm border border-gray-200 px-4 py-3">
+              <div class="flex items-center gap-3">
+                <span class="text-sm text-gray-500 tabular-nums">{{ event.occurredAt | date: "HH:mm" }}</span>
+                <span class="flex-1 min-w-0 break-words">
+                  <span class="font-medium text-gray-900">{{ event.description }}</span>
+                  @if (event.text) {
+                    <span class="text-gray-700"> — {{ event.text }}</span>
+                  }
+                </span>
+                @if (event.quantity !== null) {
+                  <span class="text-gray-900 whitespace-nowrap">
+                    × {{ event.quantity }}
+                    @if (event.eventTypeId && labels?.get(event.eventTypeId); as label) {
+                      {{ label }}
+                    }
+                  </span>
+                }
+                <button
+                  class="text-red-600 hover:text-red-900 focus:outline-none"
+                  (click)="delete(event)"
+                  title="Delete event"
+                  aria-label="Delete event"
+                >
+                  <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path
+                      stroke-linecap="round"
+                      stroke-linejoin="round"
+                      stroke-width="2"
+                      d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"
+                    />
+                  </svg>
+                </button>
+              </div>
+              @if (event.notes) {
+                <p class="mt-1 text-sm text-gray-500 break-words">{{ event.notes }}</p>
+              }
+            </div>
+          }
+        </div>
+      } @empty {
+        @if (!isLoading) {
+          <p class="text-center text-gray-500 py-4">Nothing logged yet.</p>
+        }
+      }
+    }
+  </div>
+</div>

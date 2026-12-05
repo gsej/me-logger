@@ -1,0 +1,19 @@
+me-logger — ongoing work
+==========================
+
+Done
+----
+- Data entry: Log page (event types + free text, editable time, notes), History page
+  (grouped by day, delete), Event types page (add, edit, reorder, archive/restore).
+- API: /api/event-types, /api/events, backup/restore; xUnit tests.
+
+Next
+----
+- Deploy: GitHub repo, DNS record, Terraform (VMID 109 @ .229), Ansible, home-proxy block,
+  docs in ubiquiti-network and proxmox.
+- Backups: a me-logger-private repo with backup.sh / restore.sh, like the other apps.
+
+Later / ideas
+-------------
+- Reporting (counts per type over time, etc.).
+- Edit an event's notes or time after logging it (currently only delete).

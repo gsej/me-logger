@@ -1,0 +1,165 @@
+@let eventTypes = (eventTypes$ | async) ?? [];
+@let error = error$ | async;
+
+<div class="w-full h-[calc(100%-3rem)] flex flex-col">
+  <h2 class="text-xl font-bold text-blue-500 mb-[18px] text-center pt-2.5">Log</h2>
+
+  <div class="w-full flex-1 overflow-y-auto min-h-0 px-4 pb-4">
+    <!-- When -->
+    <div class="bg-white rounded-lg shadow-sm border border-gray-200 p-4 mb-3">
+      <div class="flex items-end gap-3">
+        <div class="flex-1">
+          <label for="log-date" class="block text-sm font-medium text-gray-700 mb-1">When</label>
+          <input
+            type="date"
+            id="log-date"
+            [(ngModel)]="date"
+            (ngModelChange)="onTimeEdited()"
+            class="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
+          />
+        </div>
+        <div class="flex-1">
+          <input
+            type="time"
+            aria-label="Time"
+            [(ngModel)]="time"
+            (ngModelChange)="onTimeEdited()"
+            class="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
+          />
+        </div>
+      </div>
+      <div class="mt-2 text-sm flex justify-between">
+        @if (timeEdited) {
+          <span class="text-amber-600">Using the time above</span>
+          <button type="button" class="text-blue-500 hover:text-blue-600 focus:outline-none" (click)="resetToNow()">
+            Now
+          </button>
+        } @else {
+          <span class="text-gray-500">Now</span>
+        }
+      </div>
+    </div>
+
+    @if (status) {
+      <div
+        class="rounded-md px-3 py-2 mb-3 text-sm text-center"
+        [class]="status.ok ? 'bg-green-50 text-green-700 border border-green-200' : 'bg-red-50 text-red-700 border border-red-200'"
+        role="status"
+      >
+        {{ status.text }}
+      </div>
+    }
+
+    @if (error) {
+      <div class="bg-red-100 border border-red-400 text-red-700 px-4 py-3 rounded mb-3 text-sm">{{ error }}</div>
+    }
+
+    <!-- One row per event type -->
+    @for (type of eventTypes; track type.eventTypeId) {
+      @let row = draft(type.eventTypeId, type);
+      <div class="bg-white rounded-lg shadow-sm border border-gray-200 p-3 mb-3">
+        <div class="flex items-center gap-3">
+          <span class="flex-1 min-w-0 font-medium text-gray-900">{{ type.name }}</span>
+          @if (type.hasQuantity) {
+            <input
+              type="number"
+              [attr.aria-label]="'Quantity for ' + type.name"
+              [(ngModel)]="row.quantity"
+              min="1"
+              step="1"
+              inputmode="numeric"
+              class="w-16 px-2 py-2 border border-gray-300 rounded-md text-center focus:outline-none focus:ring-2 focus:ring-blue-500"
+            />
+            @if (type.quantityLabel) {
+              <span class="text-sm text-gray-500">{{ type.quantityLabel }}</span>
+            }
+          }
+          <button
+            type="button"
+            (click)="logType(type)"
+            [disabled]="!canLog(type)"
+            class="bg-blue-500 text-white py-2 px-4 rounded-md hover:bg-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2 disabled:opacity-50 disabled:cursor-not-allowed"
+          >
+            Log
+          </button>
+        </div>
+        @if (type.hasText) {
+          <input
+            type="text"
+            [(ngModel)]="row.text"
+            [attr.aria-label]="(type.textLabel || 'Details') + ' for ' + type.name"
+            [placeholder]="type.textLabel || 'Details'"
+            (keyup.enter)="logType(type)"
+            maxlength="200"
+            class="mt-2 w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
+          />
+        }
+        @if (row.showNotes) {
+          <textarea
+            [(ngModel)]="row.notes"
+            [attr.aria-label]="'Note for ' + type.name"
+            placeholder="Note"
+            maxlength="500"
+            rows="2"
+            class="mt-2 w-full px-3 py-2 border border-gray-300 rounded-md text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
+          ></textarea>
+        } @else {
+          <button
+            type="button"
+            class="mt-1 text-xs text-gray-400 hover:text-gray-600 focus:outline-none"
+            (click)="row.showNotes = true"
+          >
+            + note
+          </button>
+        }
+      </div>
+    } @empty {
+      <p class="text-center text-gray-500 text-sm mb-3">
+        No event types yet. Add some on the Event types page, or log something below.
+      </p>
+    }
+
+    <!-- Anything else, as free text -->
+    @let freeDraft = draft(freeTextRow);
+    <div class="bg-white rounded-lg shadow-sm border border-gray-200 p-3 mb-3">
+      <label for="log-free-text" class="block text-sm font-medium text-gray-700 mb-1">Something else</label>
+      <div class="flex items-center gap-3">
+        <input
+          type="text"
+          id="log-free-text"
+          [(ngModel)]="freeText"
+          (keyup.enter)="logFreeText()"
+          maxlength="200"
+          placeholder="What happened?"
+          class="flex-1 min-w-0 px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
+        />
+        <button
+          type="button"
+          (click)="logFreeText()"
+          [disabled]="!canLogFreeText()"
+          class="bg-blue-500 text-white py-2 px-4 rounded-md hover:bg-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2 disabled:opacity-50 disabled:cursor-not-allowed"
+        >
+          Log
+        </button>
+      </div>
+      @if (freeDraft.showNotes) {
+        <textarea
+          [(ngModel)]="freeDraft.notes"
+          aria-label="Note"
+          placeholder="Note"
+          maxlength="500"
+          rows="2"
+          class="mt-2 w-full px-3 py-2 border border-gray-300 rounded-md text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
+        ></textarea>
+      } @else {
+        <button
+          type="button"
+          class="mt-1 text-xs text-gray-400 hover:text-gray-600 focus:outline-none"
+          (click)="freeDraft.showNotes = true"
+        >
+          + note
+        </button>
+      }
+    </div>
+  </div>
+</div>

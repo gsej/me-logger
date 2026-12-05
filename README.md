@@ -1,0 +1,87 @@
+# me-logger
+
+A personal app for logging when things happen, with an Angular frontend and a .NET backend
+API. Each user keeps a list of their own **event types** (e.g. "Took laxative", with a
+quantity, or "Was constipated", without one; a type can also have a short text field, e.g.
+"Ate" with "What?") and logs one with a tap. Anything else can be
+logged as free text. There is no reporting yet: this is just the data entry. Started from
+`me-glipper` (itself forked from `me-tracker`).
+
+The app has three pages, swiped between:
+
+- **Log** — when (now, unless changed), then a row per event type: a quantity box for types
+  that have one (starting at the type's default, or empty if it has none), a text box for
+  types that have one (optional), an optional note, and a Log button. Below them, a free-text "Something else"
+  row.
+- **History** — every event logged, newest first and grouped by day. An event logged in
+  error can be deleted.
+- **Event types** — add, edit (name; quantity with optional label and default; text field
+  with optional label), reorder and archive the event types. An archived type no
+  longer appears on the Log page, but the events already logged against it keep it; it can
+  be restored.
+
+Ongoing work and known issues are tracked in `TODO`.
+
+## Architecture
+
+| Component | Technology | Location |
+|-----------|-----------|----------|
+| Frontend | Angular (PWA) | `code/angular/` |
+| Backend API | .NET 10 (ASP.NET Core) | `code/dotnet/Api/` |
+| Database | SQLite, schema managed by DbUp migrations | mounted from a private directory outside the repo |
+
+Both run on a home server, each in its own Docker container: the API, and nginx serving the built Angular app. A reverse proxy (the `home-proxy` repo) serves them together at `https://me-logger.gsej.co.uk`, sending `/api/*` to the API and everything else to the frontend.
+
+The API reads and writes a SQLite database file that lives outside the repo in a private directory, which also holds secrets via a `.env` file.
+
+The schema is created and changed by numbered SQL migrations in `code/dotnet/Api/Migrations/`, which the API runs on startup (DbUp).
+
+## Deployment
+
+Both parts are deployed to a **Proxmox** LXC as Infrastructure-as-Code:
+
+- **`infra/`** — Terraform builds an unprivileged Ubuntu 24.04 LXC on the Proxmox
+  host (M900), with a dedicated persistent volume for the SQLite DB. See
+  `infra/README.md`.
+- **`ansible/`** — Ansible installs Docker, clones this repo, and builds/starts
+  the API and the frontend from `docker-compose.yml`. See `ansible/README.md`.
+
+To deploy, push to `master` (the box builds from its own clone), then run:
+
+```bash
+./deploy.sh
+```
+
+`docker-compose.yml` has two services:
+
+- **`api`** builds from `code/dotnet/Api/Dockerfile` and runs on port 5200,
+  mounting the DB volume and `.env` from `/opt/me-logger-data` (provisioned by
+  Terraform/Ansible).
+- **`web`** builds the Angular app with `code/angular/Dockerfile` and serves it
+  with nginx on port 5201. The build bakes in the commit hash and an empty API
+  URL (`ng build --define API_URL=''`), so the app calls `/api/...` on whichever
+  site served it. Without these defines, as in local development, the app uses
+  `http://localhost:5200` and shows `local` as the UI version in the π settings
+  modal.
+
+The proxy in `home-proxy` is what makes them public; nothing on this box is
+exposed to the internet directly.
+
+Because `docker-compose.yml` uses those absolute paths, it is a
+**deployment** compose — for local dev run the API directly with
+`dotnet run --project code/dotnet/Api` instead.
+
+Database migrations run when the API starts, so take a backup before deploying a change that
+adds one. If a migration fails, its transaction rolls back and the API doesn't start, so the
+deploy's health check fails and the data is left as it was.
+
+### Verifying the running build
+
+The health endpoint returns the git hash the image was built from:
+
+```bash
+curl https://me-logger.gsej.co.uk/api/healthz
+# {"status":"Healthy","gitHash":"abc1234"}
+```
+
+Compare against `git rev-parse --short HEAD` to confirm the new image is serving.

@@ -1,0 +1,12 @@
+using System.ComponentModel.DataAnnotations;
+
+namespace Api.Controllers.Models;
+
+/// <summary>A new event type; it goes to the end of the user's list.</summary>
+public record CreateEventTypeRequest(
+    [Required, MaxLength(100)] string Name,
+    bool HasQuantity = false,
+    [MaxLength(50)] string? QuantityLabel = null,
+    [Range(1, int.MaxValue)] int? DefaultQuantity = null,
+    bool HasText = false,
+    [MaxLength(50)] string? TextLabel = null);

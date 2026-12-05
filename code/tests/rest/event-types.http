@@ -1,0 +1,62 @@
+@baseUrl = http://localhost:5200/api
+
+### create an event type with a quantity
+# @name createType
+POST {{baseUrl}}/event-types
+Content-Type: application/json
+X-Api-Key: apikey
+
+{
+    "name": "Took laxative",
+    "hasQuantity": true,
+    "quantityLabel": "pills",
+    "defaultQuantity": 2
+}
+
+### create an event type with a text field
+POST {{baseUrl}}/event-types
+Content-Type: application/json
+X-Api-Key: apikey
+
+{
+    "name": "Ate",
+    "hasText": true,
+    "textLabel": "Which food?"
+}
+
+### create an event type without a quantity
+POST {{baseUrl}}/event-types
+Content-Type: application/json
+X-Api-Key: apikey
+
+{
+    "name": "Was constipated"
+}
+
+### list the active event types
+GET {{baseUrl}}/event-types
+X-Api-Key: apikey
+
+### list all event types, archived ones too
+GET {{baseUrl}}/event-types?includeArchived=true
+X-Api-Key: apikey
+
+### rename / reorder / restore a type
+PUT {{baseUrl}}/event-types/{{createType.response.body.eventTypeId}}
+Content-Type: application/json
+X-Api-Key: apikey
+
+{
+    "name": "Took a laxative",
+    "hasQuantity": true,
+    "quantityLabel": "pills",
+    "defaultQuantity": 1,
+    "hasText": false,
+    "textLabel": null,
+    "sortOrder": 0,
+    "archived": false
+}
+
+### archive a type
+DELETE {{baseUrl}}/event-types/{{createType.response.body.eventTypeId}}
+X-Api-Key: apikey

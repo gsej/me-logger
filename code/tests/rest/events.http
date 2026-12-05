@@ -1,0 +1,46 @@
+@baseUrl = http://localhost:5200/api
+
+### create an event type to log against
+# @name createType
+POST {{baseUrl}}/event-types
+Content-Type: application/json
+X-Api-Key: apikey
+
+{
+    "name": "Took laxative",
+    "hasQuantity": true,
+    "quantityLabel": "pills",
+    "hasText": true,
+    "textLabel": "Which?"
+}
+
+### log an event of that type (occurredAt left out = now)
+# @name logEvent
+POST {{baseUrl}}/events
+Content-Type: application/json
+X-Api-Key: apikey
+
+{
+    "eventTypeId": "{{createType.response.body.eventTypeId}}",
+    "quantity": 2,
+    "text": "Senna",
+    "notes": "after breakfast"
+}
+
+### log a free-text event at a given time
+POST {{baseUrl}}/events
+Content-Type: application/json
+X-Api-Key: apikey
+
+{
+    "description": "Headache",
+    "occurredAt": "2026-12-05T09:30:00Z"
+}
+
+### list events, newest first
+GET {{baseUrl}}/events
+X-Api-Key: apikey
+
+### delete (soft) the first event
+DELETE {{baseUrl}}/events/{{logEvent.response.body.eventId}}
+X-Api-Key: apikey

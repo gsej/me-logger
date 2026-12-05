@@ -1,0 +1,78 @@
+using Api.DataAccess;
+using AwesomeAssertions;
+using Microsoft.Data.Sqlite;
+
+namespace Tests.DataAccess;
+
+public class DatabaseMigratorTests : IDisposable
+{
+    private readonly string _dbPath =
+        Path.Combine(Path.GetTempPath(), $"migrator-tests-{Guid.NewGuid():N}.db");
+    private string ConnectionString => $"Data Source={_dbPath};Pooling=False";
+
+    public void Dispose()
+    {
+        if (File.Exists(_dbPath)) File.Delete(_dbPath);
+    }
+
+    [Fact]
+    public void Migrate_OnANewDatabase_CreatesTheTablesAndRecordsTheScripts()
+    {
+        DatabaseMigrator.Migrate(ConnectionString);
+
+        TableNames().Should().Contain(new[] { "Users", "EventTypes", "Events", "SchemaVersions" });
+        AppliedScripts().Select(Path.GetFileNameWithoutExtension).Should().Equal(
+            "Api.Migrations.0001_InitialSchema");
+    }
+
+    [Fact]
+    public void Migrate_RunTwice_AppliesEachScriptOnce()
+    {
+        DatabaseMigrator.Migrate(ConnectionString);
+        var afterFirst = AppliedScripts();
+
+        DatabaseMigrator.Migrate(ConnectionString);
+
+        AppliedScripts().Should().Equal(afterFirst);
+    }
+
+    [Fact]
+    public void Events_CannotReferToAnEventTypeThatDoesNotExist()
+    {
+        DatabaseMigrator.Migrate(ConnectionString);
+
+        var act = () => Execute(ConnectionStrings.WithForeignKeys(ConnectionString), """
+            INSERT INTO Events (EventId, UserId, OccurredAt, EventTypeId, Description)
+            VALUES ('e1', 'alice', '2026-01-01T00:00:00Z', 'no-such-type', 'x')
+            """);
+
+        act.Should().Throw<SqliteException>();
+    }
+
+    private List<string> TableNames() =>
+        Strings("SELECT name FROM sqlite_master WHERE type = 'table'");
+
+    private List<string> AppliedScripts() =>
+        Strings("SELECT ScriptName FROM SchemaVersions ORDER BY ScriptName");
+
+    private List<string> Strings(string sql)
+    {
+        using var connection = new SqliteConnection(ConnectionString);
+        connection.Open();
+        var command = connection.CreateCommand();
+        command.CommandText = sql;
+        var results = new List<string>();
+        using var reader = command.ExecuteReader();
+        while (reader.Read()) results.Add(reader.GetString(0));
+        return results;
+    }
+
+    private static void Execute(string connectionString, string sql)
+    {
+        using var connection = new SqliteConnection(connectionString);
+        connection.Open();
+        var command = connection.CreateCommand();
+        command.CommandText = sql;
+        command.ExecuteNonQuery();
+    }
+}
