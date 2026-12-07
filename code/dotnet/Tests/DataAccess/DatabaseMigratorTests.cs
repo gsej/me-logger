@@ -22,7 +22,8 @@ public class DatabaseMigratorTests : IDisposable
 
         TableNames().Should().Contain(new[] { "Users", "EventTypes", "Events", "SchemaVersions" });
         AppliedScripts().Select(Path.GetFileNameWithoutExtension).Should().Equal(
-            "Api.Migrations.0001_InitialSchema");
+            "Api.Migrations.0001_InitialSchema",
+            "Api.Migrations.0002_AddUserIsAdmin");
     }
 
     [Fact]
@@ -34,6 +35,23 @@ public class DatabaseMigratorTests : IDisposable
         DatabaseMigrator.Migrate(ConnectionString);
 
         AppliedScripts().Should().Equal(afterFirst);
+    }
+
+    [Fact]
+    public void Migrate_0002_LeavesExistingUsersAsNonAdmins()
+    {
+        // Bring a database to the schema before 0002: migrate fully, then drop IsAdmin and
+        // forget 0002, so the next migration runs it again over this user.
+        DatabaseMigrator.Migrate(ConnectionString);
+        Execute(ConnectionString, """
+            ALTER TABLE Users DROP COLUMN IsAdmin;
+            DELETE FROM SchemaVersions WHERE ScriptName LIKE '%0002_AddUserIsAdmin%';
+            INSERT INTO Users (UserId) VALUES ('alice');
+            """);
+
+        DatabaseMigrator.Migrate(ConnectionString);
+
+        Strings("SELECT UserId || ':' || IsAdmin FROM Users").Should().Equal("alice:0");
     }
 
     [Fact]

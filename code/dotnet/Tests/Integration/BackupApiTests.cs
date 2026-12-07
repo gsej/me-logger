@@ -89,4 +89,36 @@ public class BackupApiTests : IDisposable
 
         response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
     }
+    [Fact]
+    public async Task Restore_RoundTripsAdminFlags()
+    {
+        var client = _factory.CreateClientWithKey(ApiTestFactory.AliceKey);
+
+        await client.PostAsJsonAsync("/api/backup/restore", new Backup(
+            [new User(ApiTestFactory.AliceUserId, true), new User(ApiTestFactory.BobUserId, true)],
+            [],
+            []));
+
+        var backup = await client.GetFromJsonAsync<Backup>("/api/backup");
+
+        backup!.Users!.Should().OnlyContain(u => u.isAdmin == true);
+    }
+
+    [Fact]
+    public async Task Restore_OfABackupWithoutAdminFlags_KeepsCurrentFlags()
+    {
+        var client = _factory.CreateClientWithKey(ApiTestFactory.AliceKey);
+
+        // alice is admin (Admin:InitialUser). A backup from before admins has no isAdmin.
+        await client.PostAsJsonAsync("/api/backup/restore", new Backup(
+            [new User(ApiTestFactory.AliceUserId), new User(ApiTestFactory.BobUserId)],
+            [],
+            []));
+
+        var backup = await client.GetFromJsonAsync<Backup>("/api/backup");
+
+        var users = backup!.Users!.ToDictionary(u => u.UserId);
+        users[ApiTestFactory.AliceUserId].isAdmin.Should().BeTrue();
+        users[ApiTestFactory.BobUserId].isAdmin.Should().BeFalse();
+    }
 }

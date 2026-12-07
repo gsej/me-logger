@@ -27,7 +27,7 @@ public class BackupController : ControllerBase
     [HttpGet]
     public async Task<Backup> GetBackup()
     {
-        var users = (await _userRepository.GetAllAsync()).Select(entity => new User(entity.UserId));
+        var users = (await _userRepository.GetAllAsync()).Select(entity => new User(entity.UserId, entity.IsAdmin));
         var eventTypes = (await _eventTypeRepository.GetAllAsync()).Select(EventTypeRecord.From);
         var events = (await _eventRepository.GetAllAsync()).Select(EventRecord.From);
         return new Backup(users, eventTypes, events);
@@ -50,6 +50,10 @@ public class BackupController : ControllerBase
         if (missing.Count > 0)
             return BadRequest($"Events refer to event type(s) not in the backup: {string.Join(", ", missing)}.");
 
+        // Backups from before admins existed have no isAdmin; those users keep their current flag.
+        var currentAdminFlags = (await _userRepository.GetAllAsync())
+            .ToDictionary(entity => entity.UserId, entity => entity.IsAdmin);
+
         // Events refer to event types, so they are deleted first and inserted last.
         await _eventRepository.HardDeleteAllAsync();
         await _eventTypeRepository.HardDeleteAllAsync();
@@ -60,7 +64,8 @@ public class BackupController : ControllerBase
 
         foreach (var user in backup.Users)
         {
-            await _userRepository.AddAsync(new UserEntity(user.UserId));
+            var isAdmin = user.isAdmin ?? currentAdminFlags.GetValueOrDefault(user.UserId);
+            await _userRepository.AddAsync(new UserEntity(user.UserId, isAdmin));
         }
         foreach (var t in backup.EventTypes)
         {
