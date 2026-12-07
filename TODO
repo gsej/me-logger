@@ -9,7 +9,7 @@ Done
 
 Next
 ----
-- Deploy: GitHub repo, DNS record, Terraform (VMID 109 @ .229), Ansible, home-proxy block,
+- Deploy: GitHub repo, DNS record, Terraform (VMID 109 @ .229), Ansible, hosted-caddy block,
   docs in ubiquiti-network and proxmox.
 - Backups: a me-logger-private repo with backup.sh / restore.sh, like the other apps.
 
