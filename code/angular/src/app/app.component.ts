@@ -8,6 +8,7 @@ import {
 } from '@angular/core';
 import { Router, ActivatedRoute } from '@angular/router';
 import { ReactiveFormsModule } from '@angular/forms';
+import { HttpErrorResponse } from '@angular/common/http';
 
 import { SettingsService } from './settings/settings.service';
 import { HealthService } from './services/health.service';
@@ -17,7 +18,10 @@ import { LogPageComponent } from './components/log-page/log-page.component';
 import { HistoryPageComponent } from './components/history-page/history-page.component';
 import { EventTypesPageComponent } from './components/event-types-page/event-types-page.component';
 import { AdminPageComponent } from './components/admin-page/admin-page.component';
-import { CurrentUserService } from './services/current-user.service';
+import { MePageComponent } from './components/me-page/me-page.component';
+import { ActAsComponent } from './components/act-as/act-as.component';
+import { CurrentUserService, MeDetails } from './services/current-user.service';
+import { ActAsService } from './services/act-as.service';
 
 @Component({
   selector: 'app-root',
@@ -27,6 +31,8 @@ import { CurrentUserService } from './services/current-user.service';
     HistoryPageComponent,
     EventTypesPageComponent,
     AdminPageComponent,
+    MePageComponent,
+    ActAsComponent,
     PiComponent,
     UpdateBannerComponent,
   ],
@@ -51,9 +57,14 @@ export class AppComponent implements AfterViewInit {
 
   pageNames: string[] = ['log', 'history', 'types'];
 
-  // Set from /api/me. Admins get a 4th page, 'admin', at the end.
+  // Set from /api/me. Admins get a 4th page, 'admin', at the end; everyone else gets 'me'.
+  // While acting as a managed user these describe that user (never an admin page), and
+  // realUserId is the key's own user.
+  currentUser: MeDetails | null = null;
   currentUserId = '';
   isAdmin = false;
+  realUserId = '';
+  actingAs: string | null = null;
 
   @ViewChild('pagesContainer') pagesContainer!: ElementRef;
 
@@ -63,6 +74,7 @@ export class AppComponent implements AfterViewInit {
     settingsService: SettingsService,
     healthService: HealthService,
     currentUserService: CurrentUserService,
+    private actAsService: ActAsService,
     private router: Router,
     private route: ActivatedRoute,
   ) {
@@ -76,24 +88,35 @@ export class AppComponent implements AfterViewInit {
 
     currentUserService.load().subscribe({
       next: (user) => {
+        this.currentUser = user;
         this.currentUserId = user.userId;
-        if (user.isAdmin) {
-          this.showAdminPage();
-        }
+        this.realUserId = user.realUserId ?? user.userId;
+        this.actingAs = user.realUserId ? user.userId : null;
+        // The API refuses admin endpoints while acting as someone, so no Users page then.
+        this.isAdmin = user.isAdmin && !this.actingAs;
+        this.addFourthPage(this.isAdmin ? 'admin' : 'me');
       },
-      // No key yet, or the API is unreachable: just the normal pages.
-      error: () => {},
+      error: (error: HttpErrorResponse) => {
+        // Acting as someone we no longer manage: go back to being ourselves.
+        if (error.status === 403 && actAsService.get()) {
+          actAsService.switchTo(null);
+        }
+        // Otherwise no key yet, or the API is unreachable: just the normal pages.
+      },
     });
   }
 
-  private showAdminPage() {
-    this.isAdmin = true;
-    this.pageNames = [...this.pageNames, 'admin'];
+  stopActingAs() {
+    this.actAsService.switchTo(null);
+  }
+
+  private addFourthPage(name: 'admin' | 'me') {
+    this.pageNames = [...this.pageNames, name];
     this.totalPages = this.pageNames.length;
-    // A deep link to ?page=admin arrived before we knew this user is an admin.
-    if (this.route.snapshot.queryParamMap.get('page') === 'admin') {
-      this.currentPage = this.pageNames.indexOf('admin');
-      // Wait for the admin page to render before moving to it.
+    // A deep link to ?page=admin or ?page=me arrived before we knew who the user is.
+    if (this.route.snapshot.queryParamMap.get('page') === name) {
+      this.currentPage = this.pageNames.indexOf(name);
+      // Wait for the page to render before moving to it.
       setTimeout(() => {
         this.disableTransitionTemporarily();
         this.updatePagePosition();

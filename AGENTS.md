@@ -94,9 +94,27 @@ The service worker is off in `ng serve`, so the banner never shows in local dev.
   to anyone else); an admin can't remove their own admin flag. The first admin comes from
   `Admin__InitialUser`, applied at startup after the migrations, only while no user is an
   admin (`InitialAdmin.cs`). Backups include `isAdmin`; older backups without it keep the
-  current flags. The frontend shows admins a 4th page, `admin` (`components/admin-page/`).
+  current flags. The frontend shows admins a 4th page, `admin` (`components/admin-page/`);
+  everyone else gets a read-only 4th page, `me` (`components/me-page/`), showing their own
+  details. `GET /api/backup` and `POST /api/backup/restore` are admin-only too.
   Users can't be created from the UI; that still needs an API key in config. Same design
   as me-tracker and me-glipper.
+- **"Manages" relationships** (`Manages` table, migration 0003: `ManagerUserId`,
+  `ManagedUserId`, cascading on user delete) are set by an admin on the Users page via
+  `PUT`/`DELETE /api/users/{managerId}/manages/{managedId}` (idempotent; managing yourself
+  is a 400). `/api/me` and `/api/users` return each user's `manages` and `managedBy`.
+  Backups include them; older backups without `manages` keep the current relationships, and
+  a restore drops pairs whose users aren't in the backup.
+- **Acting as a managed user.** An `X-Act-As: <userId>` header makes `ApiKeyAuthFilter` set
+  `Items["UserId"]` to that user (and `Items["RealUserId"]` to the key's user) if the key's user
+  manages them; otherwise 403. So every endpoint works as the managed user, read and write.
+  Only the key's own relationships count (no chains), and `AdminFilter` refuses all admin
+  endpoints while `RealUserId` is set. `/api/me` adds `realUserId` (null unless acting as
+  someone) and `canActAs` (the real user's managed users). Frontend: `ActAsService` keeps
+  `act_as` in localStorage and reloads on switch; the interceptor sends the header; a people
+  icon opposite π (`components/act-as/`) switches; an amber "Viewing as … · Stop" bar shows
+  while acting as someone, and a 403 from `/api/me` then switches back. Same design as
+  me-tracker and me-glipper.
 - **Per-user isolation** is a real invariant — repositories filter by `userId`;
   one user must never read another's data. Keep it covered by tests.
 - **Events are soft-deleted** (a `Deleted` flag); normal reads exclude them, the

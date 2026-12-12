@@ -20,6 +20,20 @@ export class AdminUsersService {
     return this.http.get<UserDetails[]>(this.baseUrl);
   }
 
+  /** Makes managerId manage managedId; returns the manager. */
+  addManages(managerId: string, managedId: string): Observable<UserDetails> {
+    return this.http.put<UserDetails>(this.managesUrl(managerId, managedId), null);
+  }
+
+  /** Stops managerId managing managedId; returns the manager. */
+  removeManages(managerId: string, managedId: string): Observable<UserDetails> {
+    return this.http.delete<UserDetails>(this.managesUrl(managerId, managedId));
+  }
+
+  private managesUrl(managerId: string, managedId: string): string {
+    return `${this.baseUrl}/${encodeURIComponent(managerId)}/manages/${encodeURIComponent(managedId)}`;
+  }
+
   update(userId: string, isAdmin: boolean): Observable<UserDetails> {
     return this.http.put<UserDetails>(`${this.baseUrl}/${encodeURIComponent(userId)}`, { isAdmin });
   }

@@ -3,29 +3,79 @@
   <div class="w-full flex-1 overflow-y-auto min-h-0 px-4">
     <ul class="divide-y divide-gray-200 border border-gray-200 rounded-md">
       @for (row of rows; track row.user.userId) {
-        <li class="flex items-center justify-between gap-2 px-3 py-2">
-          <span class="font-medium">{{ row.user.userId }}</span>
-          <span class="flex items-center gap-3">
-            <label class="flex items-center gap-2 text-sm text-gray-700">
-              <input
-                type="checkbox"
-                [name]="'isAdmin-' + row.user.userId"
-                [(ngModel)]="row.isAdmin"
-                [disabled]="isSelf(row)"
-              />
-              Admin
-            </label>
-            @if (isChanged(row)) {
+        <li class="px-3 py-2">
+          <div class="flex items-center justify-between gap-2">
+            <span class="font-medium">{{ row.user.userId }}</span>
+            <span class="flex items-center gap-3">
+              <label class="flex items-center gap-2 text-sm text-gray-700">
+                <input
+                  type="checkbox"
+                  [name]="'isAdmin-' + row.user.userId"
+                  [(ngModel)]="row.isAdmin"
+                  [disabled]="isSelf(row)"
+                />
+                Admin
+              </label>
+              @if (isChanged(row)) {
+                <button
+                  type="button"
+                  (click)="save(row)"
+                  [disabled]="busy"
+                  class="text-sm bg-blue-500 text-white py-1 px-3 rounded-md hover:bg-blue-600 disabled:opacity-50"
+                >
+                  Save
+                </button>
+              }
+            </span>
+          </div>
+
+          <!-- Changes here save straight away. -->
+          <div class="mt-2 text-xs text-gray-500">Manages</div>
+          <div class="mt-1 flex flex-wrap items-center gap-2">
+            @for (managed of row.user.manages; track managed) {
+              <span class="flex items-center gap-1 rounded-full bg-gray-100 pl-3 pr-1 py-0.5 text-sm">
+                {{ managed }}
+                <button
+                  type="button"
+                  class="flex h-6 w-6 items-center justify-center rounded-full text-gray-400 hover:text-gray-700"
+                  [attr.aria-label]="row.user.userId + ' stops managing ' + managed"
+                  [disabled]="busy"
+                  (click)="removeManages(row, managed)"
+                >
+                  &times;
+                </button>
+              </span>
+            } @empty {
+              <span class="text-sm text-gray-400">Nobody</span>
+            }
+          </div>
+          @if (manageCandidates(row).length) {
+            <div class="mt-1.5 flex gap-2">
+              <select
+                [name]="'managedToAdd-' + row.user.userId"
+                [(ngModel)]="row.managedToAdd"
+                [attr.aria-label]="'User for ' + row.user.userId + ' to manage'"
+                class="flex-1 px-2 py-1 border border-gray-300 rounded-md text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
+              >
+                <option value="">Choose a user…</option>
+                @for (candidate of manageCandidates(row); track candidate) {
+                  <option [value]="candidate">{{ candidate }}</option>
+                }
+              </select>
               <button
                 type="button"
-                (click)="save(row)"
-                [disabled]="busy"
+                [disabled]="busy || !row.managedToAdd"
+                (click)="addManages(row)"
                 class="text-sm bg-blue-500 text-white py-1 px-3 rounded-md hover:bg-blue-600 disabled:opacity-50"
               >
-                Save
+                Add
               </button>
-            }
-          </span>
+            </div>
+          }
+          <div class="mt-1.5 text-xs text-gray-500">
+            Managed by:
+            <span class="text-gray-800">{{ row.user.managedBy.length ? row.user.managedBy.join(', ') : '—' }}</span>
+          </div>
         </li>
       }
     </ul>

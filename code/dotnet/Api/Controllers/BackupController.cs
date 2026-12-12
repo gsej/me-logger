@@ -8,6 +8,8 @@ namespace Api.Controllers;
 [ApiController]
 [Route("api/backup")]
 [ServiceFilter(typeof(ApiKeyAuthFilter))]
+// A backup is every user's data and a restore replaces it, so both are admin-only.
+[ServiceFilter(typeof(AdminFilter))]
 public class BackupController : ControllerBase
 {
     private readonly UserRepository _userRepository;
@@ -30,7 +32,8 @@ public class BackupController : ControllerBase
         var users = (await _userRepository.GetAllAsync()).Select(entity => new User(entity.UserId, entity.IsAdmin));
         var eventTypes = (await _eventTypeRepository.GetAllAsync()).Select(EventTypeRecord.From);
         var events = (await _eventRepository.GetAllAsync()).Select(EventRecord.From);
-        return new Backup(users, eventTypes, events);
+        var manages = await _userRepository.GetManagesAsync();
+        return new Backup(users, eventTypes, events, manages);
     }
 
     /// <summary>Replaces the whole database with the snapshot.</summary>
@@ -53,10 +56,13 @@ public class BackupController : ControllerBase
         // Backups from before admins existed have no isAdmin; those users keep their current flag.
         var currentAdminFlags = (await _userRepository.GetAllAsync())
             .ToDictionary(entity => entity.UserId, entity => entity.IsAdmin);
+        // Likewise, a backup from before "manages" existed keeps the current relationships.
+        var manages = backup.Manages ?? await _userRepository.GetManagesAsync();
 
         // Events refer to event types, so they are deleted first and inserted last.
         await _eventRepository.HardDeleteAllAsync();
         await _eventTypeRepository.HardDeleteAllAsync();
+        await _userRepository.DeleteAllManagesAsync();
         foreach (var entity in await _userRepository.GetAllAsync())
         {
             await _userRepository.HardDeleteAsync(entity);
@@ -66,6 +72,15 @@ public class BackupController : ControllerBase
         {
             var isAdmin = user.isAdmin ?? currentAdminFlags.GetValueOrDefault(user.UserId);
             await _userRepository.AddAsync(new UserEntity(user.UserId, isAdmin));
+        }
+        // Only relationships between users in the restored set; a self-relationship is meaningless.
+        var restoredUserIds = backup.Users.Select(user => user.UserId).ToHashSet();
+        foreach (var pair in manages.Where(pair =>
+                     pair.ManagerUserId != pair.ManagedUserId
+                     && restoredUserIds.Contains(pair.ManagerUserId)
+                     && restoredUserIds.Contains(pair.ManagedUserId)))
+        {
+            await _userRepository.AddManagesAsync(pair.ManagerUserId, pair.ManagedUserId);
         }
         foreach (var t in backup.EventTypes)
         {

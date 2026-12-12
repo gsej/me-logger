@@ -20,10 +20,11 @@ public class DatabaseMigratorTests : IDisposable
     {
         DatabaseMigrator.Migrate(ConnectionString);
 
-        TableNames().Should().Contain(new[] { "Users", "EventTypes", "Events", "SchemaVersions" });
+        TableNames().Should().Contain(new[] { "Users", "EventTypes", "Events", "Manages", "SchemaVersions" });
         AppliedScripts().Select(Path.GetFileNameWithoutExtension).Should().Equal(
             "Api.Migrations.0001_InitialSchema",
-            "Api.Migrations.0002_AddUserIsAdmin");
+            "Api.Migrations.0002_AddUserIsAdmin",
+            "Api.Migrations.0003_AddManages");
     }
 
     [Fact]
