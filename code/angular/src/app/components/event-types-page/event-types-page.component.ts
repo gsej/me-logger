@@ -1,9 +1,7 @@
-import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, OnInit, ViewChild, inject } from '@angular/core';
+import { ChangeDetectionStrategy, Component, OnInit, inject } from '@angular/core';
 import { AsyncPipe, NgTemplateOutlet } from '@angular/common';
 import { FormsModule } from '@angular/forms';
-import { ActivatedRoute, Router } from '@angular/router';
-import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { Observable, combineLatest, forkJoin, map } from 'rxjs';
+import { Observable, forkJoin, map } from 'rxjs';
 import { EventType, EventTypeChanges, EventTypeService, describeError } from '../../services/event-type.service';
 
 /**
@@ -18,7 +16,7 @@ interface TypeForm extends Omit<EventTypeChanges, 'tags'> {
 /**
  * Edits the list of event types offered on the Log page: add, change, reorder and archive
  * them, and edit each one's tags. Archived types are kept (past events refer to them) and can
- * be restored. A link with ?edit=<eventTypeId> (from the Log page) opens that type's edit form.
+ * be restored.
  */
 @Component({
   selector: 'app-event-types-page',
@@ -28,11 +26,6 @@ interface TypeForm extends Omit<EventTypeChanges, 'tags'> {
 })
 export class EventTypesPageComponent implements OnInit {
   private readonly eventTypeService = inject(EventTypeService);
-  private readonly route = inject(ActivatedRoute);
-  private readonly router = inject(Router);
-  private readonly destroyRef = inject(DestroyRef);
-
-  @ViewChild('scroller') scroller?: ElementRef<HTMLElement>;
 
   readonly active$ = this.eventTypeService.activeEventTypes$;
   readonly archived$ = this.eventTypeService.eventTypes$.pipe(map((types) => types.filter((t) => t.archived)));
@@ -49,23 +42,6 @@ export class EventTypesPageComponent implements OnInit {
 
   ngOnInit(): void {
     this.eventTypeService.load();
-    // Open the type named by ?edit= once it has loaded, then drop the parameter so it
-    // doesn't reopen the form later.
-    combineLatest([this.route.queryParamMap, this.active$])
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe(([params, active]) => {
-        const id = params.get('edit');
-        const type = id ? active.find((t) => t.eventTypeId === id) : undefined;
-        if (!type) return;
-        this.startEdit(type);
-        this.router.navigate([], {
-          relativeTo: this.route,
-          queryParams: { edit: null },
-          queryParamsHandling: 'merge',
-          replaceUrl: true,
-        });
-        setTimeout(() => this.scrollTo(type.eventTypeId));
-      });
   }
 
   readonly canSave = (form: TypeForm) =>
@@ -138,14 +114,6 @@ export class EventTypesPageComponent implements OnInit {
       .map((type, position) => ({ ...type, sortOrder: position }))
       .filter((type) => type.sortOrder !== active.find((t) => t.eventTypeId === type.eventTypeId)!.sortOrder);
     this.run(forkJoin(changed.map((type) => this.eventTypeService.update(type))), 'reorder the event types');
-  }
-
-  /** Scrolls the page so the type's card is at the top. */
-  private scrollTo(eventTypeId: string): void {
-    const scroller = this.scroller?.nativeElement;
-    const card = scroller?.querySelector(`[data-event-type-id="${eventTypeId}"]`);
-    if (!scroller || !card) return;
-    scroller.scrollTop += card.getBoundingClientRect().top - scroller.getBoundingClientRect().top;
   }
 
   private run(request: Observable<unknown>, action: string, onSuccess?: () => void): void {

@@ -1,7 +1,15 @@
-import { ChangeDetectionStrategy, Component, OnDestroy, OnInit, inject } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  ElementRef,
+  HostListener,
+  OnDestroy,
+  OnInit,
+  ViewChild,
+  inject,
+} from '@angular/core';
 import { AsyncPipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
-import { ActivatedRoute, Router } from '@angular/router';
 import { EventType, EventTypeService, describeError } from '../../services/event-type.service';
 import { EventService, NewEvent } from '../../services/event.service';
 
@@ -22,7 +30,8 @@ const FREE_TEXT_ROW = 'free-text';
  * The first page: one row per event type to log with a tap, plus a free-text row. A type's
  * quantity starts at its default (empty if it has none, so it must be filled in), and its
  * text input, if it has one, is optional, as are its tags (tap to pick any number). After
- * logging, the row goes back to that; "edit tags" opens the type on the Event types page. The time
+ * logging, the row goes back to that. "+ Add" after a type's tags adds a tag to the type (in a
+ * small dialog) and picks it. The time
  * defaults to now; once edited it is used for everything logged until "Now" is pressed or an
  * event is logged, which puts it back to now.
  */
@@ -35,8 +44,6 @@ const FREE_TEXT_ROW = 'free-text';
 export class LogPageComponent implements OnInit, OnDestroy {
   private readonly eventTypeService = inject(EventTypeService);
   private readonly eventService = inject(EventService);
-  private readonly router = inject(Router);
-  private readonly route = inject(ActivatedRoute);
 
   readonly eventTypes$ = this.eventTypeService.activeEventTypes$;
   readonly error$ = this.eventTypeService.error$;
@@ -49,6 +56,13 @@ export class LogPageComponent implements OnInit, OnDestroy {
 
   freeText = '';
   status: { text: string; ok: boolean } | null = null;
+
+  // The "Add a tag" dialog: the type it is for (null when closed) and what has been typed.
+  addingTagTo: EventType | null = null;
+  newTag = '';
+  addTagError: string | null = null;
+  addTagSaving = false;
+  @ViewChild('addTagInput') addTagInput?: ElementRef<HTMLInputElement>;
 
   private drafts = new Map<string, RowDraft>();
   private clockTimer?: ReturnType<typeof setInterval>;
@@ -88,12 +102,44 @@ export class LogPageComponent implements OnInit, OnDestroy {
     row.tags = row.tags.includes(tag) ? row.tags.filter((t) => t !== tag) : [...row.tags, tag];
   }
 
-  /** Goes to the Event types page with this type's edit form open, to change its tags. */
-  editTags(type: EventType): void {
-    this.router.navigate([], {
-      relativeTo: this.route,
-      queryParams: { page: 'types', edit: type.eventTypeId },
-      queryParamsHandling: 'merge',
+  openAddTag(type: EventType): void {
+    this.addingTagTo = type;
+    this.newTag = '';
+    this.addTagError = null;
+    this.addTagSaving = false;
+    setTimeout(() => this.addTagInput?.nativeElement.focus());
+  }
+
+  @HostListener('document:keydown.escape')
+  closeAddTag(): void {
+    this.addingTagTo = null;
+  }
+
+  tagExists(type: EventType): boolean {
+    const name = this.newTag.trim().toLowerCase();
+    return name !== '' && type.tags.some((tag) => tag.toLowerCase() === name);
+  }
+
+  canAddTag(type: EventType): boolean {
+    return !this.addTagSaving && this.newTag.trim() !== '' && !this.tagExists(type);
+  }
+
+  /** Adds the typed tag to the end of the type's tags, and picks it in the type's row. */
+  addTag(type: EventType): void {
+    if (!this.canAddTag(type)) return;
+    const name = this.newTag.trim();
+    this.addTagSaving = true;
+    this.addTagError = null;
+    this.eventTypeService.update(type, [...type.tags, name]).subscribe({
+      next: () => {
+        const row = this.draft(type.eventTypeId, type);
+        if (!row.tags.includes(name)) row.tags = [...row.tags, name];
+        this.closeAddTag();
+      },
+      error: (error) => {
+        this.addTagSaving = false;
+        this.addTagError = describeError(error, 'add that tag');
+      },
     });
   }
 

@@ -94,27 +94,32 @@
             class="mt-2 w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
           />
         }
-        @let tags = type.tags;
-        @if (tags.length > 0) {
-          <div class="mt-2 flex flex-wrap gap-1.5" role="group" [attr.aria-label]="'Tags for ' + type.name">
-            @for (tag of tags; track tag) {
-              @let picked = row.tags.includes(tag);
-              <button
-                type="button"
-                (click)="toggleTag(row, tag)"
-                [attr.aria-pressed]="picked"
-                class="px-2.5 py-1 rounded-full text-sm border focus:outline-none"
-                [class]="
-                  picked
-                    ? 'bg-blue-500 border-blue-500 text-white'
-                    : 'bg-white border-gray-300 text-gray-700 hover:border-gray-400'
-                "
-              >
-                {{ tag }}
-              </button>
-            }
-          </div>
-        }
+        <div class="mt-2 flex flex-wrap gap-1.5" role="group" [attr.aria-label]="'Tags for ' + type.name">
+          @for (tag of type.tags; track tag) {
+            @let picked = row.tags.includes(tag);
+            <button
+              type="button"
+              (click)="toggleTag(row, tag)"
+              [attr.aria-pressed]="picked"
+              class="px-2.5 py-1 rounded-full text-sm border focus:outline-none"
+              [class]="
+                picked
+                  ? 'bg-blue-500 border-blue-500 text-white'
+                  : 'bg-white border-gray-300 text-gray-700 hover:border-gray-400'
+              "
+            >
+              {{ tag }}
+            </button>
+          }
+          <button
+            type="button"
+            (click)="openAddTag(type)"
+            [attr.aria-label]="'Add a tag to ' + type.name"
+            class="px-2.5 py-1 rounded-full text-sm border border-dashed border-blue-400 bg-white text-blue-500 hover:bg-blue-50 focus:outline-none"
+          >
+            + Add
+          </button>
+        </div>
         @if (row.showNotes) {
           <textarea
             [(ngModel)]="row.notes"
@@ -124,27 +129,15 @@
             rows="2"
             class="mt-2 w-full px-3 py-2 border border-gray-300 rounded-md text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
           ></textarea>
-        }
-        <div class="mt-1 flex justify-between">
-          @if (!row.showNotes) {
-            <button
-              type="button"
-              class="text-xs text-gray-400 hover:text-gray-600 focus:outline-none"
-              (click)="row.showNotes = true"
-            >
-              + note
-            </button>
-          } @else {
-            <span></span>
-          }
+        } @else {
           <button
             type="button"
-            class="text-xs text-gray-400 hover:text-gray-600 focus:outline-none"
-            (click)="editTags(type)"
+            class="mt-1 text-xs text-gray-400 hover:text-gray-600 focus:outline-none"
+            (click)="row.showNotes = true"
           >
-            {{ tags.length > 0 ? "edit tags" : "+ tags" }}
+            + note
           </button>
-        </div>
+        }
       </div>
     } @empty {
       <p class="text-center text-gray-500 text-sm mb-3">
@@ -195,4 +188,54 @@
       }
     </div>
   </div>
+
+  @if (addingTagTo; as type) {
+    <!-- Adding a tag to a type. Tapping the backdrop cancels; swipes on it never change page. -->
+    <div
+      class="fixed inset-0 z-50 flex items-center justify-center bg-black/40 px-4"
+      data-no-page-swipe
+      (click)="closeAddTag()"
+    >
+      <div
+        class="w-full max-w-xs rounded-lg bg-white p-4 shadow-lg"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="add-tag-title"
+        (click)="$event.stopPropagation()"
+      >
+        <h3 id="add-tag-title" class="mb-3 text-base font-semibold text-gray-800">
+          Add a tag to <span class="italic">{{ type.name }}</span>
+        </h3>
+        <input
+          #addTagInput
+          type="text"
+          [(ngModel)]="newTag"
+          (keyup.enter)="addTag(type)"
+          maxlength="50"
+          placeholder="e.g. Wet"
+          aria-label="Tag"
+          class="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
+        />
+        @if (tagExists(type)) {
+          <p class="mt-1 text-xs text-red-600">Already a tag</p>
+        }
+        @if (addTagError) {
+          <p class="mt-1 text-xs text-red-600">{{ addTagError }}</p>
+        }
+        <div class="mt-4 flex justify-end gap-3">
+          <button type="button" class="text-gray-500 hover:text-gray-700 text-sm focus:outline-none" (click)="closeAddTag()">
+            Cancel
+          </button>
+          <button
+            type="button"
+            class="bg-blue-500 text-white py-1 px-3 rounded-md text-sm hover:bg-blue-600 disabled:opacity-50"
+            [disabled]="!canAddTag(type)"
+            (click)="addTag(type)"
+          >
+            Add
+          </button>
+        </div>
+      </div>
+    </div>
+  }
 </div>
