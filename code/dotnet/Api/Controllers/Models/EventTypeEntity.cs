@@ -12,4 +12,6 @@ public class EventTypeEntity
     public string? TextLabel { get; set; }
     public int SortOrder { get; set; }
     public bool Archived { get; set; }
+    /// <summary>The tags offered when logging this type, in display order.</summary>
+    public List<string> Tags { get; set; } = [];
 }

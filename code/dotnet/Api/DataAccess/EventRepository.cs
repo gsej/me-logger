@@ -7,7 +7,7 @@ namespace Api.DataAccess;
 public class EventRepository
 {
     private const string SelectEvents =
-        "SELECT EventId, UserId, OccurredAt, EventTypeId, Description, Quantity, Text, Notes, Deleted FROM Events";
+        "SELECT EventId, UserId, OccurredAt, EventTypeId, Description, Quantity, Text, Notes, Deleted, Tags FROM Events";
 
     private readonly string _connectionString;
 
@@ -38,8 +38,8 @@ public class EventRepository
     public async Task AddAsync(EventEntity entity)
     {
         await ExecuteAsync(
-            "INSERT INTO Events (EventId, UserId, OccurredAt, EventTypeId, Description, Quantity, Text, Notes, Deleted) " +
-            "VALUES ($id, $userId, $occurredAt, $eventTypeId, $description, $quantity, $text, $notes, $deleted)",
+            "INSERT INTO Events (EventId, UserId, OccurredAt, EventTypeId, Description, Quantity, Text, Notes, Deleted, Tags) " +
+            "VALUES ($id, $userId, $occurredAt, $eventTypeId, $description, $quantity, $text, $notes, $deleted, $tags)",
             c =>
             {
                 c.Parameters.AddWithValue("$id", entity.EventId.ToString());
@@ -51,6 +51,7 @@ public class EventRepository
                 c.Parameters.AddWithValue("$text", (object?)TextValues.NullIfBlank(entity.Text) ?? DBNull.Value);
                 c.Parameters.AddWithValue("$notes", (object?)TextValues.NullIfBlank(entity.Notes) ?? DBNull.Value);
                 c.Parameters.AddWithValue("$deleted", entity.Deleted ? 1 : 0);
+                c.Parameters.AddWithValue("$tags", Tags.ToJson(entity.Tags));
             });
     }
 
@@ -97,6 +98,7 @@ public class EventRepository
                 Text = reader.IsDBNull(6) ? null : reader.GetString(6),
                 Notes = reader.IsDBNull(7) ? null : reader.GetString(7),
                 Deleted = reader.GetInt32(8) != 0,
+                Tags = Tags.FromJson(reader.GetString(9)),
             });
         }
         return results;

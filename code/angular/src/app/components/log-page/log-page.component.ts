@@ -1,6 +1,7 @@
 import { ChangeDetectionStrategy, Component, OnDestroy, OnInit, inject } from '@angular/core';
 import { AsyncPipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
+import { ActivatedRoute, Router } from '@angular/router';
 import { EventType, EventTypeService, describeError } from '../../services/event-type.service';
 import { EventService, NewEvent } from '../../services/event.service';
 
@@ -8,6 +9,8 @@ import { EventService, NewEvent } from '../../services/event.service';
 interface RowDraft {
   quantity: number | null;
   text: string;
+  // The tags picked so far.
+  tags: string[];
   notes: string;
   showNotes: boolean;
   saving: boolean;
@@ -18,7 +21,8 @@ const FREE_TEXT_ROW = 'free-text';
 /**
  * The first page: one row per event type to log with a tap, plus a free-text row. A type's
  * quantity starts at its default (empty if it has none, so it must be filled in), and its
- * text input, if it has one, is optional. After logging, the row goes back to that. The time
+ * text input, if it has one, is optional, as are its tags (tap to pick any number). After
+ * logging, the row goes back to that; "edit tags" opens the type on the Event types page. The time
  * defaults to now; once edited it is used for everything logged until "Now" is pressed or an
  * event is logged, which puts it back to now.
  */
@@ -31,6 +35,8 @@ const FREE_TEXT_ROW = 'free-text';
 export class LogPageComponent implements OnInit, OnDestroy {
   private readonly eventTypeService = inject(EventTypeService);
   private readonly eventService = inject(EventService);
+  private readonly router = inject(Router);
+  private readonly route = inject(ActivatedRoute);
 
   readonly eventTypes$ = this.eventTypeService.activeEventTypes$;
   readonly error$ = this.eventTypeService.error$;
@@ -65,10 +71,30 @@ export class LogPageComponent implements OnInit, OnDestroy {
   draft(id: string, type?: EventType): RowDraft {
     let draft = this.drafts.get(id);
     if (!draft) {
-      draft = { quantity: type?.defaultQuantity ?? null, text: '', notes: '', showNotes: false, saving: false };
+      draft = {
+        quantity: type?.defaultQuantity ?? null,
+        text: '',
+        tags: [],
+        notes: '',
+        showNotes: false,
+        saving: false,
+      };
       this.drafts.set(id, draft);
     }
     return draft;
+  }
+
+  toggleTag(row: RowDraft, tag: string): void {
+    row.tags = row.tags.includes(tag) ? row.tags.filter((t) => t !== tag) : [...row.tags, tag];
+  }
+
+  /** Goes to the Event types page with this type's edit form open, to change its tags. */
+  editTags(type: EventType): void {
+    this.router.navigate([], {
+      relativeTo: this.route,
+      queryParams: { page: 'types', edit: type.eventTypeId },
+      queryParamsHandling: 'merge',
+    });
   }
 
   onTimeEdited(): void {
@@ -91,14 +117,23 @@ export class LogPageComponent implements OnInit, OnDestroy {
     const draft = this.draft(type.eventTypeId, type);
     if (!this.canLog(type)) return;
     const text = type.hasText ? draft.text.trim() : '';
+    // The picked tags in the type's order (any it no longer offers go at the end).
+    const tags = [
+      ...type.tags.filter((tag) => draft.tags.includes(tag)),
+      ...draft.tags.filter((tag) => !type.tags.includes(tag)),
+    ];
     let label = text ? `${type.name} — ${text}` : type.name;
     if (type.hasQuantity) {
       label += ` × ${draft.quantity}${type.quantityLabel ? ' ' + type.quantityLabel : ''}`;
+    }
+    if (tags.length > 0) {
+      label += ` [${tags.join(', ')}]`;
     }
     this.submit(type.eventTypeId, label, {
       eventTypeId: type.eventTypeId,
       quantity: type.hasQuantity ? draft.quantity! : undefined,
       text: text === '' ? undefined : text,
+      tags: tags.length > 0 ? tags : undefined,
     });
   }
 

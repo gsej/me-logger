@@ -96,6 +96,7 @@ public class BackupController : ControllerBase
                 TextLabel = t.TextLabel,
                 SortOrder = t.SortOrder,
                 Archived = t.Archived,
+                Tags = Tags.Tidy(t.Tags),
             });
         }
         foreach (var e in backup.Events)
@@ -111,6 +112,7 @@ public class BackupController : ControllerBase
                 Text = e.Text,
                 Notes = e.Notes,
                 Deleted = e.Deleted,
+                Tags = Tags.Tidy(e.Tags),
             });
         }
 

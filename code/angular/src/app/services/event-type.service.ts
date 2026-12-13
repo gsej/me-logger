@@ -13,6 +13,8 @@ export interface EventType {
   textLabel: string | null;
   sortOrder: number;
   archived: boolean;
+  // The tags offered as chips when logging this type, in display order.
+  tags: string[];
 }
 
 export interface EventTypeChanges {
@@ -22,6 +24,7 @@ export interface EventTypeChanges {
   defaultQuantity: number | null;
   hasText: boolean;
   textLabel: string | null;
+  tags: string[];
 }
 
 /**
@@ -60,9 +63,10 @@ export class EventTypeService {
     return this.http.post<EventType>(this.url, changes).pipe(tap(() => this.load()));
   }
 
-  update(type: EventType): Observable<void> {
+  /** Saves the type's fields, and its tags if given (otherwise they are left as they are). */
+  update(type: EventType, tags?: string[]): Observable<void> {
     const { name, hasQuantity, quantityLabel, defaultQuantity, hasText, textLabel, sortOrder, archived } = type;
-    const body = { name, hasQuantity, quantityLabel, defaultQuantity, hasText, textLabel, sortOrder, archived };
+    const body = { name, hasQuantity, quantityLabel, defaultQuantity, hasText, textLabel, sortOrder, archived, tags };
     return this.http
       .put<void>(`${this.url}/${type.eventTypeId}`, body)
       .pipe(tap(() => this.load()));

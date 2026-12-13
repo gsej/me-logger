@@ -127,6 +127,41 @@ public class EventsApiTests : IDisposable
     }
 
     [Fact]
+    public async Task LogWithTags_StoresThemTidied_AndChangingTheTypesTagsLeavesThemAlone()
+    {
+        var type = await EventTypesApiTests.Create(_alice, new CreateEventTypeRequest("Poo", Tags: ["Wet", "Dry"]));
+
+        var logged = await Log(new CreateEventRequest(type.EventTypeId, Tags: [" Wet ", "Difficult", "WET", ""]));
+
+        logged.Tags.Should().Equal(new[] { "Wet", "Difficult" }, "a tag needn't be one the type offers");
+
+        await _alice.PutAsJsonAsync($"/api/event-types/{type.EventTypeId}",
+            new UpdateEventTypeRequest("Poo", false, null, type.SortOrder, false, Tags: ["Soggy"]));
+
+        var events = await _alice.GetFromJsonAsync<List<EventRecord>>("/api/events");
+        events!.Single().Tags.Should().Equal("Wet", "Difficult");
+    }
+
+    [Fact]
+    public async Task LogAFreeTextEventWithTags_StoresThem_AndWithoutTags_HasNone()
+    {
+        var tagged = await Log(new CreateEventRequest(Description: "Headache", Tags: ["Bad"]));
+        var untagged = await Log(new CreateEventRequest(Description: "Felt dizzy"));
+
+        tagged.Tags.Should().Equal("Bad");
+        untagged.Tags.Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task LogWithATooLongTag_ReturnsBadRequest()
+    {
+        var response = await _alice.PostAsJsonAsync("/api/events",
+            new CreateEventRequest(Description: "Headache", Tags: [new string('x', 51)]));
+
+        response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+    }
+
+    [Fact]
     public async Task Delete_RemovesTheEventFromTheList()
     {
         var keep = await Log(new CreateEventRequest(Description: "Keep"));

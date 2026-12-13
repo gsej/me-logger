@@ -37,11 +37,15 @@ public class EventsController : ControllerBase
     /// <summary>
     /// Logs an event of one of the user's (unarchived) event types, or a free-text event. A type
     /// with a quantity needs a whole number of at least 1; anything else must have no quantity.
-    /// Text is optional, and only for a type with a text input.
+    /// Text is optional, and only for a type with a text input. Tags are optional, for either
+    /// kind of event, and needn't be ones the type offers.
     /// </summary>
     [HttpPost]
     public async Task<IActionResult> Create([FromBody] CreateEventRequest request)
     {
+        if (Tags.Check(request.Tags) is { } tagError)
+            return BadRequest(tagError);
+
         string description;
         if (request.EventTypeId is { } eventTypeId)
         {
@@ -77,6 +81,7 @@ public class EventsController : ControllerBase
             Quantity = request.Quantity,
             Text = request.Text,
             Notes = request.Notes,
+            Tags = Tags.Tidy(request.Tags),
         };
         await _eventRepository.AddAsync(entity);
 

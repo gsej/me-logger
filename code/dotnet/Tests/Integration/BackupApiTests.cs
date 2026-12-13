@@ -51,9 +51,10 @@ public class BackupApiTests : IDisposable
     {
         var client = _factory.CreateClientWithKey(ApiTestFactory.AliceKey);
         var type = await EventTypesApiTests.Create(client,
-            new CreateEventTypeRequest("Took laxative", true, "pills", DefaultQuantity: 2, HasText: true, TextLabel: "Which?"));
+            new CreateEventTypeRequest("Took laxative", true, "pills", DefaultQuantity: 2, HasText: true, TextLabel: "Which?",
+                Tags: ["Worked", "Didn't"]));
         var logged = await client.PostAsJsonAsync("/api/events",
-            new CreateEventRequest(type.EventTypeId, Quantity: 2, Text: "Senna", Notes: "n"));
+            new CreateEventRequest(type.EventTypeId, Quantity: 2, Text: "Senna", Notes: "n", Tags: ["Worked"]));
         var deleted = (await (await client.PostAsJsonAsync("/api/events", new CreateEventRequest(Description: "oops")))
             .Content.ReadFromJsonAsync<EventRecord>())!;
         await client.DeleteAsync($"/api/events/{deleted.EventId}");
@@ -65,6 +66,8 @@ public class BackupApiTests : IDisposable
         backup.Events.Should().HaveCount(2).And.Contain(e => e.Deleted).And.Contain(e => e.Text == "Senna");
         backup.EventTypes!.Single().Should().Match<EventTypeRecord>(t =>
             t.DefaultQuantity == 2 && t.HasText && t.TextLabel == "Which?");
+        backup.EventTypes!.Single().Tags.Should().Equal("Worked", "Didn't");
+        backup.Events.Should().ContainSingle(e => e.Tags!.SequenceEqual(new[] { "Worked" }));
 
         // Restore into a fresh database and read it back.
         using var other = new ApiTestFactory();
@@ -90,6 +93,7 @@ public class BackupApiTests : IDisposable
 
         var events = await client.GetFromJsonAsync<List<EventRecord>>("/api/events");
         events!.Select(e => e.Description).Should().Equal("From backup");
+        events!.Single().Tags.Should().BeEmpty("a backup from before tags existed has none");
     }
 
     [Fact]

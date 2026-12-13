@@ -135,6 +135,53 @@ public class EventTypesApiTests : IDisposable
             new UpdateEventTypeRequest("Bob's now", false, null, 0, false))).StatusCode.Should().Be(HttpStatusCode.NotFound);
     }
 
+    [Fact]
+    public async Task Create_WithTags_TidiesThemAndKeepsTheirOrder()
+    {
+        var client = _factory.CreateClientWithKey(ApiTestFactory.AliceKey);
+
+        var type = await Create(client, new CreateEventTypeRequest("Poo", Tags: [" Wet ", "Dry", " ", "wet"]));
+
+        type.Tags.Should().Equal("Wet", "Dry");
+    }
+
+    [Fact]
+    public async Task Update_WithTags_ReplacesThem_AndWithoutTags_LeavesThemAlone()
+    {
+        var client = _factory.CreateClientWithKey(ApiTestFactory.AliceKey);
+        var type = await Create(client, new CreateEventTypeRequest("Poo", Tags: ["Wet", "Dry"]));
+
+        await Update(client, type, ["Dry", "Difficult"]);
+        (await Get(client, type)).Tags.Should().Equal("Dry", "Difficult");
+
+        await Update(client, type, null);
+        (await Get(client, type)).Tags.Should().Equal("Dry", "Difficult");
+
+        await Update(client, type, []);
+        (await Get(client, type)).Tags.Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task Create_WithATooLongTag_ReturnsBadRequest()
+    {
+        var client = _factory.CreateClientWithKey(ApiTestFactory.AliceKey);
+
+        var response = await client.PostAsJsonAsync("/api/event-types",
+            new CreateEventTypeRequest("Poo", Tags: [new string('x', 51)]));
+
+        response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+    }
+
+    private static async Task<EventTypeRecord> Get(HttpClient client, EventTypeRecord type) =>
+        (await client.GetFromJsonAsync<EventTypeRecord>($"/api/event-types/{type.EventTypeId}"))!;
+
+    private static async Task Update(HttpClient client, EventTypeRecord type, IReadOnlyList<string>? tags)
+    {
+        var response = await client.PutAsJsonAsync($"/api/event-types/{type.EventTypeId}",
+            new UpdateEventTypeRequest(type.Name, type.HasQuantity, type.QuantityLabel, type.SortOrder, false, Tags: tags));
+        response.StatusCode.Should().Be(HttpStatusCode.NoContent);
+    }
+
     internal static async Task<EventTypeRecord> Create(HttpClient client, CreateEventTypeRequest request)
     {
         var response = await client.PostAsJsonAsync("/api/event-types", request);

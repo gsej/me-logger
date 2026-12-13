@@ -32,6 +32,11 @@
                   @if (event.text) {
                     <span class="text-gray-700"> — {{ event.text }}</span>
                   }
+                  @for (tag of event.tags ?? []; track $index) {
+                    <span class="ml-1 inline-block rounded-full bg-gray-100 border border-gray-200 px-2 text-xs text-gray-600">{{
+                      tag
+                    }}</span>
+                  }
                 </span>
                 @if (event.quantity !== null) {
                   <span class="text-gray-900 whitespace-nowrap">

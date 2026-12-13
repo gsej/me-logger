@@ -6,7 +6,7 @@ namespace Api.DataAccess;
 public class EventTypeRepository
 {
     private const string SelectEventTypes =
-        "SELECT EventTypeId, UserId, Name, HasQuantity, QuantityLabel, DefaultQuantity, HasText, TextLabel, SortOrder, Archived " +
+        "SELECT EventTypeId, UserId, Name, HasQuantity, QuantityLabel, DefaultQuantity, HasText, TextLabel, SortOrder, Archived, Tags " +
         "FROM EventTypes";
 
     private readonly string _connectionString;
@@ -41,8 +41,8 @@ public class EventTypeRepository
     public async Task AddAsync(EventTypeEntity entity)
     {
         await ExecuteAsync(
-            "INSERT INTO EventTypes (EventTypeId, UserId, Name, HasQuantity, QuantityLabel, DefaultQuantity, HasText, TextLabel, SortOrder, Archived) " +
-            "VALUES ($id, $userId, $name, $hasQuantity, $quantityLabel, $defaultQuantity, $hasText, $textLabel, $sortOrder, $archived)",
+            "INSERT INTO EventTypes (EventTypeId, UserId, Name, HasQuantity, QuantityLabel, DefaultQuantity, HasText, TextLabel, SortOrder, Archived, Tags) " +
+            "VALUES ($id, $userId, $name, $hasQuantity, $quantityLabel, $defaultQuantity, $hasText, $textLabel, $sortOrder, $archived, $tags)",
             c => AddParameters(c, entity));
     }
 
@@ -50,7 +50,7 @@ public class EventTypeRepository
     {
         await ExecuteAsync(
             "UPDATE EventTypes SET Name = $name, HasQuantity = $hasQuantity, QuantityLabel = $quantityLabel, " +
-            "DefaultQuantity = $defaultQuantity, HasText = $hasText, TextLabel = $textLabel, SortOrder = $sortOrder, Archived = $archived WHERE EventTypeId = $id AND UserId = $userId",
+            "DefaultQuantity = $defaultQuantity, HasText = $hasText, TextLabel = $textLabel, SortOrder = $sortOrder, Archived = $archived, Tags = $tags WHERE EventTypeId = $id AND UserId = $userId",
             c => AddParameters(c, entity));
     }
 
@@ -68,6 +68,7 @@ public class EventTypeRepository
         command.Parameters.AddWithValue("$textLabel", (object?)TextValues.NullIfBlank(entity.TextLabel) ?? DBNull.Value);
         command.Parameters.AddWithValue("$sortOrder", entity.SortOrder);
         command.Parameters.AddWithValue("$archived", entity.Archived ? 1 : 0);
+        command.Parameters.AddWithValue("$tags", Tags.ToJson(entity.Tags));
     }
 
     private async Task<IReadOnlyList<EventTypeEntity>> QueryAsync(string sql, Action<SqliteCommand> bind)
@@ -94,6 +95,7 @@ public class EventTypeRepository
                 TextLabel = reader.IsDBNull(7) ? null : reader.GetString(7),
                 SortOrder = reader.GetInt32(8),
                 Archived = reader.GetInt32(9) != 0,
+                Tags = Tags.FromJson(reader.GetString(10)),
             });
         }
         return results;

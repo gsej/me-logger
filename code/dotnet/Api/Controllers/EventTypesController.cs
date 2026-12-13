@@ -8,6 +8,7 @@ namespace Api.Controllers;
 /// <summary>
 /// The current user's event types: the events offered on the Log page. Deleting one archives
 /// it, so events already logged against it keep their reference; it can be restored later.
+/// A type's tags are just the names offered as chips when logging it.
 /// </summary>
 [ApiController]
 [Route("api/event-types")]
@@ -39,6 +40,8 @@ public class EventTypesController : ControllerBase
     {
         if (string.IsNullOrWhiteSpace(request.Name))
             return BadRequest("Name is required.");
+        if (Tags.Check(request.Tags) is { } tagError)
+            return BadRequest(tagError);
 
         var existing = await _eventTypeRepository.GetAllAsync(UserId, includeArchived: true);
         if (await NameInUseAsync(request.Name, null))
@@ -55,6 +58,7 @@ public class EventTypesController : ControllerBase
             HasText = request.HasText,
             TextLabel = request.HasText ? request.TextLabel : null,
             SortOrder = existing.Count == 0 ? 0 : existing.Max(t => t.SortOrder) + 1,
+            Tags = Tags.Tidy(request.Tags),
         };
         await _eventTypeRepository.AddAsync(entity);
 
@@ -67,6 +71,8 @@ public class EventTypesController : ControllerBase
     {
         if (string.IsNullOrWhiteSpace(request.Name))
             return BadRequest("Name is required.");
+        if (Tags.Check(request.Tags) is { } tagError)
+            return BadRequest(tagError);
 
         var entity = await _eventTypeRepository.GetByIdAsync(eventTypeId, UserId);
         if (entity == null)
@@ -83,6 +89,8 @@ public class EventTypesController : ControllerBase
         entity.TextLabel = request.HasText ? request.TextLabel : null;
         entity.SortOrder = request.SortOrder;
         entity.Archived = request.Archived;
+        if (request.Tags != null)
+            entity.Tags = Tags.Tidy(request.Tags);
         await _eventTypeRepository.UpdateAsync(entity);
         return NoContent();
     }

@@ -12,17 +12,19 @@ export interface LoggedEvent {
   quantity: number | null;
   text: string | null;
   notes: string | null;
+  tags: string[];
 }
 
 /**
- * A new event: of a type (eventTypeId, plus quantity if it has one and optionally text if it
- * has a text input), or free text (description).
+ * A new event: of a type (eventTypeId, plus quantity if it has one, optionally text if it has a
+ * text input, and any of its tags), or free text (description).
  */
 export interface NewEvent {
   eventTypeId?: string;
   description?: string;
   quantity?: number;
   text?: string;
+  tags?: string[];
   notes?: string;
   // Omitted to mean "now", as the server sees it.
   occurredAt?: string;

@@ -24,7 +24,10 @@ public class DatabaseMigratorTests : IDisposable
         AppliedScripts().Select(Path.GetFileNameWithoutExtension).Should().Equal(
             "Api.Migrations.0001_InitialSchema",
             "Api.Migrations.0002_AddUserIsAdmin",
-            "Api.Migrations.0003_AddManages");
+            "Api.Migrations.0003_AddManages",
+            "Api.Migrations.0004_AddTags");
+        Strings("SELECT name FROM pragma_table_info('EventTypes')").Should().Contain("Tags");
+        Strings("SELECT name FROM pragma_table_info('Events')").Should().Contain("Tags");
     }
 
     [Fact]

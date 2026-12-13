@@ -11,4 +11,6 @@ public class EventEntity
     public string? Text { get; init; }
     public string? Notes { get; init; }
     public bool Deleted { get; set; }
+    /// <summary>The tags the event was logged with.</summary>
+    public List<string> Tags { get; init; } = [];
 }

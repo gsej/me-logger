@@ -94,6 +94,27 @@
             class="mt-2 w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
           />
         }
+        @let tags = type.tags;
+        @if (tags.length > 0) {
+          <div class="mt-2 flex flex-wrap gap-1.5" role="group" [attr.aria-label]="'Tags for ' + type.name">
+            @for (tag of tags; track tag) {
+              @let picked = row.tags.includes(tag);
+              <button
+                type="button"
+                (click)="toggleTag(row, tag)"
+                [attr.aria-pressed]="picked"
+                class="px-2.5 py-1 rounded-full text-sm border focus:outline-none"
+                [class]="
+                  picked
+                    ? 'bg-blue-500 border-blue-500 text-white'
+                    : 'bg-white border-gray-300 text-gray-700 hover:border-gray-400'
+                "
+              >
+                {{ tag }}
+              </button>
+            }
+          </div>
+        }
         @if (row.showNotes) {
           <textarea
             [(ngModel)]="row.notes"
@@ -103,15 +124,27 @@
             rows="2"
             class="mt-2 w-full px-3 py-2 border border-gray-300 rounded-md text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
           ></textarea>
-        } @else {
+        }
+        <div class="mt-1 flex justify-between">
+          @if (!row.showNotes) {
+            <button
+              type="button"
+              class="text-xs text-gray-400 hover:text-gray-600 focus:outline-none"
+              (click)="row.showNotes = true"
+            >
+              + note
+            </button>
+          } @else {
+            <span></span>
+          }
           <button
             type="button"
-            class="mt-1 text-xs text-gray-400 hover:text-gray-600 focus:outline-none"
-            (click)="row.showNotes = true"
+            class="text-xs text-gray-400 hover:text-gray-600 focus:outline-none"
+            (click)="editTags(type)"
           >
-            + note
+            {{ tags.length > 0 ? "edit tags" : "+ tags" }}
           </button>
-        }
+        </div>
       </div>
     } @empty {
       <p class="text-center text-gray-500 text-sm mb-3">
