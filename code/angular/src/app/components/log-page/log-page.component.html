@@ -1,6 +1,19 @@
 @let eventTypes = (eventTypes$ | async) ?? [];
 @let error = error$ | async;
 
+<!-- The result of logging, shown under the button row of the row it was logged from. -->
+<ng-template #statusMessage let-rowId>
+  @if (status && status.rowId === rowId) {
+    <div
+      class="rounded-md px-3 py-2 mt-2 text-sm text-center break-words"
+      [class]="status.ok ? 'bg-green-50 text-green-700 border border-green-200' : 'bg-red-50 text-red-700 border border-red-200'"
+      role="status"
+    >
+      {{ status.text }}
+    </div>
+  }
+</ng-template>
+
 <div class="w-full h-[calc(100%-3rem)] flex flex-col">
   <h2 class="text-xl font-bold text-blue-500 mb-[18px] text-center pt-2.5">Log</h2>
 
@@ -40,16 +53,6 @@
       </div>
     </div>
 
-    @if (status) {
-      <div
-        class="rounded-md px-3 py-2 mb-3 text-sm text-center"
-        [class]="status.ok ? 'bg-green-50 text-green-700 border border-green-200' : 'bg-red-50 text-red-700 border border-red-200'"
-        role="status"
-      >
-        {{ status.text }}
-      </div>
-    }
-
     @if (error) {
       <div class="bg-red-100 border border-red-400 text-red-700 px-4 py-3 rounded mb-3 text-sm">{{ error }}</div>
     }
@@ -83,6 +86,7 @@
             Log
           </button>
         </div>
+        <ng-container [ngTemplateOutlet]="statusMessage" [ngTemplateOutletContext]="{ $implicit: type.eventTypeId }" />
         @if (type.hasText) {
           <input
             type="text"
@@ -168,6 +172,7 @@
           Log
         </button>
       </div>
+      <ng-container [ngTemplateOutlet]="statusMessage" [ngTemplateOutletContext]="{ $implicit: freeTextRow }" />
       @if (freeDraft.showNotes) {
         <textarea
           [(ngModel)]="freeDraft.notes"

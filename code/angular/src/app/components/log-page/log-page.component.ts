@@ -8,7 +8,7 @@ import {
   ViewChild,
   inject,
 } from '@angular/core';
-import { AsyncPipe } from '@angular/common';
+import { AsyncPipe, NgTemplateOutlet } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { EventType, EventTypeService, describeError } from '../../services/event-type.service';
 import { EventService, NewEvent } from '../../services/event.service';
@@ -37,7 +37,7 @@ const FREE_TEXT_ROW = 'free-text';
  */
 @Component({
   selector: 'app-log-page',
-  imports: [AsyncPipe, FormsModule],
+  imports: [AsyncPipe, FormsModule, NgTemplateOutlet],
   templateUrl: './log-page.component.html',
   changeDetection: ChangeDetectionStrategy.Eager,
 })
@@ -55,7 +55,8 @@ export class LogPageComponent implements OnInit, OnDestroy {
   timeEdited = false;
 
   freeText = '';
-  status: { text: string; ok: boolean } | null = null;
+  // The result of the last attempt to log, shown in the row it was logged from.
+  status: { rowId: string; text: string; ok: boolean } | null = null;
 
   // The "Add a tag" dialog: the type it is for (null when closed) and what has been typed.
   addingTagTo: EventType | null = null;
@@ -197,7 +198,7 @@ export class LogPageComponent implements OnInit, OnDestroy {
     const notes = draft.notes.trim();
     const occurredAt = this.occurredAt();
     if (occurredAt === null) {
-      this.showStatus('The date or time is not valid.', false);
+      this.showStatus(rowId, 'The date or time is not valid.', false);
       return;
     }
     draft.saving = true;
@@ -209,11 +210,11 @@ export class LogPageComponent implements OnInit, OnDestroy {
           if (rowId === FREE_TEXT_ROW) this.freeText = '';
           const when = this.timeEdited ? ` at ${this.time} on ${this.date}` : '';
           this.resetToNow();
-          this.showStatus(`Logged: ${label}${when}`, true);
+          this.showStatus(rowId, `Logged: ${label}${when}`, true);
         },
         error: (error) => {
           draft.saving = false;
-          this.showStatus(describeError(error, 'log that'), false);
+          this.showStatus(rowId, describeError(error, 'log that'), false);
         },
       });
   }
@@ -225,8 +226,8 @@ export class LogPageComponent implements OnInit, OnDestroy {
     return isNaN(when.getTime()) ? null : when.toISOString();
   }
 
-  private showStatus(text: string, ok: boolean): void {
-    this.status = { text, ok };
+  private showStatus(rowId: string, text: string, ok: boolean): void {
+    this.status = { rowId, text, ok };
     clearTimeout(this.statusTimer);
     this.statusTimer = setTimeout(() => (this.status = null), ok ? 4000 : 8000);
   }
