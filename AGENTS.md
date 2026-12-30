@@ -89,8 +89,10 @@ The service worker is off in `ng serve`, so the banner never shows in local dev.
 - **Auth** (`ApiKeyAuthFilter`): an `X-API-Key` header if one is sent (keys come from the
   `ApiKeys` config value), otherwise the session cookie from a Keycloak sign-in
   (`OidcLogin.cs`, `AuthController`). Every request is scoped to the caller's `UserId`.
+  Keys are for scripts and local dev; a blank key, in config or in a request, is no key.
   Sign-in is only on when `Oidc:Authority` is set, so not in local dev; the frontend offers it
-  only when it shares the API's origin (`AuthService.canSignIn`).
+  only when it shares the API's origin (`AuthService.canSignIn`), and otherwise sends the
+  `apikey` from `appsettings.json` (`api.interceptor.ts`).
 - **Sign-in routes** are all under `/api/auth/`, because the proxy sends only `/api/*` to the
   API. `ngsw-config.json` must keep `!/api/**` in `navigationUrls`, or the service worker answers
   the login link with the cached app. The callback URLs carry `?ngsw-bypass=1` so it stays out of

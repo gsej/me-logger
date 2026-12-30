@@ -22,7 +22,7 @@ export interface MeDetails extends UserDetails {
   canActAs: string[];
 }
 
-/** Who is signed in (or whose API key it is), from /api/me. AppComponent loads it once at startup. */
+/** Who is signed in, from /api/me. AppComponent loads it once at startup. */
 @Injectable({ providedIn: 'root' })
 export class CurrentUserService {
   private apiUrl: string;

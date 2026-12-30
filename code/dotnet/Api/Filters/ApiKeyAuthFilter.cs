@@ -11,7 +11,8 @@ public record ApiKey(string UserId, string Key);
 /// Parses and validates the API keys from configuration once, at startup. Registered as a
 /// singleton and resolved during app startup so a bad <c>ApiKeys</c> config (missing, invalid
 /// JSON, or duplicate key values) fails the deploy immediately rather than surfacing as a
-/// runtime error on a request.
+/// runtime error on a request. Users needn't have a key: one with no entry, or a blank key, can
+/// only sign in.
 /// </summary>
 public class ApiKeyStore
 {
@@ -24,6 +25,9 @@ public class ApiKeyStore
 
         var keys = JsonSerializer.Deserialize<List<ApiKey>>(apiKeysJson)
                    ?? throw new InvalidOperationException("ApiKeys configuration is invalid.");
+
+        // A blank key is no key. Dropped here so it can never match, and so several users can have one.
+        keys = keys.Where(k => !string.IsNullOrWhiteSpace(k.Key)).ToList();
 
         // A key value shared by more than one entry is ambiguous — a request presenting it
         // could resolve to different users. Reject it here rather than letting SingleOrDefault
@@ -96,9 +100,9 @@ public class ApiKeyAuthFilter : IAsyncAuthorizationFilter
     private async Task<string?> GetCallerIdAsync(HttpContext httpContext)
     {
         // A key that is sent decides who the caller is, so a wrong one is refused even with a
-        // valid cookie.
+        // valid cookie. A blank one is the same as none.
         var providedApiKey = httpContext.Request.Headers[ApiKeyHeaderName].ToString();
-        if (providedApiKey.Length > 0)
+        if (!string.IsNullOrWhiteSpace(providedApiKey))
         {
             var matchingApiKey = _apiKeyStore.Keys.FirstOrDefault(apiKey => apiKey.Key == providedApiKey);
             if (matchingApiKey == null)

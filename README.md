@@ -68,9 +68,10 @@ user is created. After that the link is by Keycloak's permanent ID, so a rename 
 harmless. Signing out also ends the Keycloak session. Disabling someone in Keycloak doesn't end
 a session they already have here.
 
-**API keys** still work, in the `X-API-Key` header: the backup scripts and local development
-use them, and one can be entered under π instead of signing in. A key takes precedence over the
-session. Sign-in is off unless `Oidc__Authority` is set, which `docker-compose.yml` does.
+**API keys** are for scripts (such as the backup scripts) and local development, in the
+`X-API-Key` header; the deployed app doesn't use them. A key gives everything its user can do and
+doesn't expire. It takes precedence over a session. Users don't need one: a user with no entry in
+`me-logger.apikeys`, or a blank key, can only sign in. Sign-in is off unless `Oidc__Authority` is set, which `docker-compose.yml` does.
 
 ## Secrets
 
@@ -81,7 +82,7 @@ KeePassXC up is covered in the `osinstall` repo: `linux/arch/common/keepassxc.md
 
 | KeePassXC entry (`homelab` group) | What | Used by |
 |---|---|---|
-| `me-logger.apikeys` | API keys as JSON, one object per user, e.g. `[{"UserId":"gsej","Key":"…"}, …]`. Each user's key must be unique or the API won't start. | `deploy.sh` → `/opt/me-logger-data/.env` on the box |
+| `me-logger.apikeys` | API keys as JSON, one object per user, e.g. `[{"UserId":"gsej","Key":"…"}, …]`. Only for users whose scripts need one; a blank key counts as none. Each key must be unique or the API won't start. | `deploy.sh` → `/opt/me-logger-data/.env` on the box |
 | `me-logger.oidc.client-secret` | This app's client secret in Keycloak. `hosted-keycloak`'s `realm/` sets the same value on the client. | `deploy.sh` → `/opt/me-logger-data/.env` on the box |
 | `me-logger.deploy-key` | SSH deploy private key, as an attachment loaded into the agent. The public half is committed as `ansible/secrets/deploy_key.pub`. | Ansible (SSH); Terraform injects the public key |
 | `proxmox-m900.root.password` | Proxmox `root@pam` password | `infra/plan-m900.sh`, `infra/apply-m900.sh` |
