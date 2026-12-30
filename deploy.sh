@@ -9,8 +9,8 @@
 # Prerequisites:
 # - The code must already be pushed to origin/master — the box builds from its
 #   own clone, not this checkout.
-# - KeePassXC unlocked: the API keys come from its Secret Service, and the SSH
-#   deploy key from its SSH agent. See "Secrets" in README.md.
+# - KeePassXC unlocked: the API keys and the OIDC client secret come from its
+#   Secret Service, and the SSH deploy key from its SSH agent. See "Secrets" in README.md.
 set -euo pipefail
 
 if ! MELOGGER_API_KEYS="$(secret-tool lookup Title me-logger.apikeys)" || [[ -z "$MELOGGER_API_KEYS" ]]; then
@@ -18,6 +18,12 @@ if ! MELOGGER_API_KEYS="$(secret-tool lookup Title me-logger.apikeys)" || [[ -z 
   exit 1
 fi
 export MELOGGER_API_KEYS
+
+if ! MELOGGER_OIDC_CLIENT_SECRET="$(secret-tool lookup Title me-logger.oidc.client-secret)" || [[ -z "$MELOGGER_OIDC_CLIENT_SECRET" ]]; then
+  echo "Couldn't read me-logger.oidc.client-secret from KeePassXC: is it unlocked, and is the entry in the homelab group?" >&2
+  exit 1
+fi
+export MELOGGER_OIDC_CLIENT_SECRET
 
 cd "$(dirname "$0")/ansible"
 ansible-playbook -i m900-inventory.ini site.yml

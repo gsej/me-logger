@@ -8,13 +8,14 @@ import {
 } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ApiKeyService } from '../../services/api-key.service';
+import { AuthService } from '../../services/auth.service';
 
 const GITHUB_URL = 'https://github.com/gsej/me-logger';
 
 /**
- * A small π button that opens a settings modal: the API key, the UI and API git hashes, and
- * links to the API's Swagger page and the GitHub repo. The modal opens by itself on startup
- * when no API key is stored, since π is the only way to enter one.
+ * A small π button that opens a settings modal: who is signed in, the API key, the UI and API git
+ * hashes, and links to the API's Swagger page and the GitHub repo. Where signing in isn't
+ * possible (local development), the modal opens by itself on startup when no API key is stored.
  */
 @Component({
   selector: 'app-pi',
@@ -58,7 +59,22 @@ const GITHUB_URL = 'https://github.com/gsej/me-logger';
             </button>
           </div>
 
-          <label for="pi-api-key" class="mb-1 block text-sm text-gray-500">API key</label>
+          @if (signedInAs) {
+            <div class="mb-4 flex items-center justify-between gap-2 text-sm">
+              <span class="text-gray-500">
+                Signed in as <span class="font-medium text-gray-800">{{ signedInAs }}</span>
+              </span>
+              @if (usingSession) {
+                <button type="button" class="text-blue-500" (click)="signOut()">Sign out</button>
+              } @else if (canSignIn) {
+                <button type="button" class="text-blue-500" (click)="signIn()">Sign in without a key</button>
+              }
+            </div>
+          }
+
+          <label for="pi-api-key" class="mb-1 block text-sm text-gray-500">
+            API key{{ canSignIn ? ' (not needed when signed in)' : '' }}
+          </label>
           <input
             id="pi-api-key"
             type="text"
@@ -101,17 +117,26 @@ const GITHUB_URL = 'https://github.com/gsej/me-logger';
 })
 export class PiComponent implements OnInit {
   private readonly apiKeyService = inject(ApiKeyService);
+  private readonly authService = inject(AuthService);
 
   @Input() uiHash = '';
   @Input() apiHash = '';
   @Input() swaggerUrl = '';
+  /** The caller's own user id, or '' when not signed in. */
+  @Input() signedInAs = '';
   readonly githubUrl = GITHUB_URL;
   apiKey = '';
   isOpen = false;
+  readonly canSignIn = this.authService.canSignIn;
+
+  /** Signed in with a session rather than an API key. */
+  get usingSession(): boolean {
+    return this.canSignIn && !this.apiKeyService.get();
+  }
 
   ngOnInit() {
-    // No key stored: open straight away, as this is the only place to enter one.
-    if (!this.apiKeyService.get()) {
+    // Only a key will do and there is none: open straight away, as this is where to enter one.
+    if (!this.canSignIn && !this.apiKeyService.get()) {
       this.open();
     }
   }
@@ -125,8 +150,18 @@ export class PiComponent implements OnInit {
     this.isOpen = false;
   }
 
+  /** Reloads, so everything is loaded again as the key's user. */
   saveApiKey() {
-    this.apiKeyService.set(this.apiKey);
+    this.apiKeyService.set(this.apiKey.trim());
+    location.reload();
+  }
+
+  signIn() {
+    this.authService.signIn();
+  }
+
+  signOut() {
+    this.authService.signOut();
   }
 
   @HostListener('document:keydown.escape')

@@ -40,7 +40,8 @@ public class ApiKeyStore
 }
 
 /// <summary>
-/// Identifies the caller from the <c>X-API-Key</c> header and puts their id in
+/// Identifies the caller, from the <c>X-API-Key</c> header if there is one and otherwise from the
+/// session cookie of a Keycloak sign-in (<see cref="OidcLogin"/>), and puts their id in
 /// <c>HttpContext.Items[UserId]</c>, which every controller uses. With an <c>X-Act-As</c> header
 /// naming a user the caller manages, <c>UserId</c> is that user instead and <c>RealUserId</c>
 /// is the caller, so the whole API works as the managed user; acting as anyone else is a 403.
@@ -49,7 +50,7 @@ public class ApiKeyAuthFilter : IAsyncAuthorizationFilter
 {
     public const string UserIdKeyname = "UserId";
 
-    /// <summary>Set (to the key's own user) only while acting as a managed user.</summary>
+    /// <summary>Set (to the caller's own user) only while acting as a managed user.</summary>
     public const string RealUserIdKeyname = "RealUserId";
 
     public const string ActAsHeaderName = "X-Act-As";
@@ -66,38 +67,50 @@ public class ApiKeyAuthFilter : IAsyncAuthorizationFilter
 
     public async Task OnAuthorizationAsync(AuthorizationFilterContext context)
     {
-        if (!context.HttpContext.Request.Headers.TryGetValue(ApiKeyHeaderName, out var providedApiKey))
+        var callerId = await GetCallerIdAsync(context.HttpContext);
+        if (callerId == null)
         {
             context.Result = new UnauthorizedResult();
             return;
         }
-
-        var matchingApiKey = _apiKeyStore.Keys.FirstOrDefault(apiKey => apiKey.Key == providedApiKey);
-        if (matchingApiKey == null)
-        {
-            context.Result = new UnauthorizedResult();
-            return;
-        }
-
-        // Guarantee every authenticated identity has a profile row so downstream code can
-        // rely on it.
-        await _userRepository.EnsureExistsAsync(matchingApiKey.UserId);
 
         var actAs = context.HttpContext.Request.Headers[ActAsHeaderName].ToString();
-        if (string.IsNullOrEmpty(actAs) || actAs == matchingApiKey.UserId)
+        if (string.IsNullOrEmpty(actAs) || actAs == callerId)
         {
-            context.HttpContext.Items[UserIdKeyname] = matchingApiKey.UserId;
+            context.HttpContext.Items[UserIdKeyname] = callerId;
             return;
         }
 
-        // Only the key's own relationships count, so there are no chains.
-        if (!await _userRepository.ManagesAsync(matchingApiKey.UserId, actAs))
+        // Only the caller's own relationships count, so there are no chains.
+        if (!await _userRepository.ManagesAsync(callerId, actAs))
         {
             context.Result = new StatusCodeResult(StatusCodes.Status403Forbidden);
             return;
         }
 
         context.HttpContext.Items[UserIdKeyname] = actAs;
-        context.HttpContext.Items[RealUserIdKeyname] = matchingApiKey.UserId;
+        context.HttpContext.Items[RealUserIdKeyname] = callerId;
+    }
+
+    /// <summary>The caller's UserId, whose row in Users is sure to exist, or null.</summary>
+    private async Task<string?> GetCallerIdAsync(HttpContext httpContext)
+    {
+        // A key that is sent decides who the caller is, so a wrong one is refused even with a
+        // valid cookie.
+        var providedApiKey = httpContext.Request.Headers[ApiKeyHeaderName].ToString();
+        if (providedApiKey.Length > 0)
+        {
+            var matchingApiKey = _apiKeyStore.Keys.FirstOrDefault(apiKey => apiKey.Key == providedApiKey);
+            if (matchingApiKey == null)
+                return null;
+
+            await _userRepository.EnsureExistsAsync(matchingApiKey.UserId);
+            return matchingApiKey.UserId;
+        }
+
+        // The sign-in linked the Keycloak user to a row. Looking it up each time means a session
+        // ends if that user is deleted.
+        var subject = httpContext.User.FindFirst(OidcLogin.SubjectClaim)?.Value;
+        return subject == null ? null : (await _userRepository.GetByOidcSubjectAsync(subject))?.UserId;
     }
 }

@@ -29,7 +29,7 @@ public class BackupController : ControllerBase
     [HttpGet]
     public async Task<Backup> GetBackup()
     {
-        var users = (await _userRepository.GetAllAsync()).Select(entity => new User(entity.UserId, entity.IsAdmin));
+        var users = (await _userRepository.GetAllAsync()).Select(entity => new User(entity.UserId, entity.IsAdmin, entity.OidcSubject));
         var eventTypes = (await _eventTypeRepository.GetAllAsync()).Select(EventTypeRecord.From);
         var events = (await _eventRepository.GetAllAsync()).Select(EventRecord.From);
         var manages = await _userRepository.GetManagesAsync();
@@ -54,8 +54,9 @@ public class BackupController : ControllerBase
             return BadRequest($"Events refer to event type(s) not in the backup: {string.Join(", ", missing)}.");
 
         // Backups from before admins existed have no isAdmin; those users keep their current flag.
-        var currentAdminFlags = (await _userRepository.GetAllAsync())
-            .ToDictionary(entity => entity.UserId, entity => entity.IsAdmin);
+        var currentUsers = (await _userRepository.GetAllAsync()).ToDictionary(entity => entity.UserId);
+        // The same goes for the link to their Keycloak user, unless the backup gives that to someone else.
+        var backupSubjects = backup.Users.Select(user => user.oidcSubject).ToHashSet();
         // Likewise, a backup from before "manages" existed keeps the current relationships.
         var manages = backup.Manages ?? await _userRepository.GetManagesAsync();
 
@@ -70,8 +71,11 @@ public class BackupController : ControllerBase
 
         foreach (var user in backup.Users)
         {
-            var isAdmin = user.isAdmin ?? currentAdminFlags.GetValueOrDefault(user.UserId);
-            await _userRepository.AddAsync(new UserEntity(user.UserId, isAdmin));
+            var current = currentUsers.GetValueOrDefault(user.UserId);
+            var isAdmin = user.isAdmin ?? current?.IsAdmin ?? false;
+            var subject = user.oidcSubject
+                          ?? (backupSubjects.Contains(current?.OidcSubject) ? null : current?.OidcSubject);
+            await _userRepository.AddAsync(new UserEntity(user.UserId, isAdmin, subject));
         }
         // Only relationships between users in the restored set; a self-relationship is meaningless.
         var restoredUserIds = backup.Users.Select(user => user.UserId).ToHashSet();

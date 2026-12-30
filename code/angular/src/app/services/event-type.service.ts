@@ -80,7 +80,7 @@ export class EventTypeService {
 /** A short message for a failed request, using the API's own text where it gave one. */
 export function describeError(error: any, action: string): string {
   if (error?.status === 401) {
-    return `Couldn't ${action}: an API key is needed (set it under π).`;
+    return `Couldn't ${action}: you're not signed in.`;
   }
   if (typeof error?.error === 'string' && error.error.length > 0) {
     return error.error;

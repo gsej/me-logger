@@ -55,6 +55,23 @@ so it only matters for a new database, or one where every admin has been removed
 restart then restores it). In local development `appsettings.Development.json` makes
 `ApiUser` the initial admin.
 
+## Signing in
+
+Users sign in through Keycloak (the `hosted-keycloak` repo, realm `gsej`), which me-glipper
+and me-tracker will share, so signing in to one app covers them all. The API runs the OpenID
+Connect exchange (`Api/OidcLogin.cs`) and gives the browser an HttpOnly session cookie, which
+lasts 30 days and is renewed with use. The keys that encrypt it are in `keys/` beside the
+database.
+
+At their first sign-in a Keycloak user is linked to the app user with the same name, or a new
+user is created. After that the link is by Keycloak's permanent ID, so a rename there is
+harmless. Signing out also ends the Keycloak session. Disabling someone in Keycloak doesn't end
+a session they already have here.
+
+**API keys** still work, in the `X-API-Key` header: the backup scripts and local development
+use them, and one can be entered under π instead of signing in. A key takes precedence over the
+session. Sign-in is off unless `Oidc__Authority` is set, which `docker-compose.yml` does.
+
 ## Secrets
 
 No secrets are stored in this repo or as files on the control machine. The deploy
@@ -65,6 +82,7 @@ KeePassXC up is covered in the `osinstall` repo: `linux/arch/common/keepassxc.md
 | KeePassXC entry (`homelab` group) | What | Used by |
 |---|---|---|
 | `me-logger.apikeys` | API keys as JSON, one object per user, e.g. `[{"UserId":"gsej","Key":"…"}, …]`. Each user's key must be unique or the API won't start. | `deploy.sh` → `/opt/me-logger-data/.env` on the box |
+| `me-logger.oidc.client-secret` | This app's client secret in Keycloak. `hosted-keycloak`'s `realm/` sets the same value on the client. | `deploy.sh` → `/opt/me-logger-data/.env` on the box |
 | `me-logger.deploy-key` | SSH deploy private key, as an attachment loaded into the agent. The public half is committed as `ansible/secrets/deploy_key.pub`. | Ansible (SSH); Terraform injects the public key |
 | `proxmox-m900.root.password` | Proxmox `root@pam` password | `infra/plan-m900.sh`, `infra/apply-m900.sh` |
 

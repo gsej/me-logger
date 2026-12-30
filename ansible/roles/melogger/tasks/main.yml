@@ -1,13 +1,21 @@
 ---
-# --- Pre-flight: the API keys must have been passed in -----------------------
-# deploy.sh reads them from KeePassXC and exports MELOGGER_API_KEYS. Running the
-# playbook directly without it would otherwise deliver an empty key list.
+# --- Pre-flight: the secrets must have been passed in ------------------------
+# deploy.sh reads them from KeePassXC and exports them. Running the playbook
+# directly without it would otherwise deliver empty ones.
 - name: Check MELOGGER_API_KEYS is set (run via ../deploy.sh)
   ansible.builtin.assert:
     that: lookup('env', 'MELOGGER_API_KEYS') | length > 0
     fail_msg: >-
       MELOGGER_API_KEYS is not set. Deploy with ../deploy.sh, which reads it from
       KeePassXC (entry me-logger.apikeys). See "Secrets" in README.md.
+    quiet: true
+
+- name: Check MELOGGER_OIDC_CLIENT_SECRET is set (run via ../deploy.sh)
+  ansible.builtin.assert:
+    that: lookup('env', 'MELOGGER_OIDC_CLIENT_SECRET') | length > 0
+    fail_msg: >-
+      MELOGGER_OIDC_CLIENT_SECRET is not set. Deploy with ../deploy.sh, which reads it
+      from KeePassXC (entry me-logger.oidc.client-secret). See "Secrets" in README.md.
     quiet: true
 
 # --- Docker install (official apt repo) -------------------------------------
@@ -88,14 +96,15 @@
     state: directory
     mode: "0755"
 
-- name: Deliver the API keys (.env)
+- name: Deliver the API keys and the OIDC client secret (.env)
   ansible.builtin.copy:
     content: |
       ApiKeys={{ lookup('env', 'MELOGGER_API_KEYS') }}
       Admin__InitialUser={{ melogger_initial_user }}
+      Oidc__ClientSecret={{ lookup('env', 'MELOGGER_OIDC_CLIENT_SECRET') }}
     dest: "{{ melogger_data_dir }}/.env"
     mode: "0600"
-  no_log: true   # keep the API keys out of the output
+  no_log: true   # keep the secrets out of the output
 
 # --- Deploy -----------------------------------------------------------------
 

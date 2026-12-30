@@ -24,6 +24,7 @@ public class Program
                 });
         }); 
        
+        builder.AddOidcLogin();
         builder.Services.AddControllers();
         builder.Services.AddSingleton<ApiKeyStore>();
         builder.Services.AddScoped<ApiKeyAuthFilter>();
@@ -82,6 +83,8 @@ public class Program
         app.Services.GetRequiredService<ApiKeyStore>();
 
         InitialAdmin.Ensure(app);
+
+        app.UseOidcLogin();
 
         app.UseSwagger();
         app.UseSwaggerUI();
