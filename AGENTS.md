@@ -7,7 +7,7 @@ gotchas that aren't obvious from the code.
 ## What this is
 
 A personal event logger: each user records when things happen, either as one of their own
-event types (optionally with a whole-number quantity) or as free text, each with optional
+event types (optionally with a quantity) or as free text, each with optional
 notes. Started from `me-glipper` (a GLP-1 dose tracker, itself forked from the weight
 tracker `me-tracker`); the structure and tooling are inherited from there — treat it as
 production software. Clean, reusable patterns (test scaffolding, clear layering) are valued.
@@ -69,7 +69,8 @@ The service worker is off in `ng serve`, so the banner never shows in local dev.
 ## Domain / API notes
 
 - **Event types** (`EventTypes` table, `/api/event-types`) belong to a user: `Name`,
-  `HasQuantity` with an optional `QuantityLabel` (e.g. "pills") and `DefaultQuantity` (≥ 1;
+  `HasQuantity` with an optional `QuantityLabel` (e.g. "pills") and `DefaultQuantity` (≥ 0.01, at
+  most 2 decimal places;
   the Log page pre-fills it, and with none the box starts empty), `HasText` with an optional
   `TextLabel` (e.g. "Which food?"; the input is distinct from `Notes`), `SortOrder` (the Log page's order) and `Archived`. `DELETE` **archives** a type rather than
   deleting it, because events refer to it; `PUT` with `archived: false` restores it. `GET`
@@ -80,7 +81,10 @@ The service worker is off in `ng serve`, so the banner never shows in local dev.
   when the request leaves it out), `EventTypeId` (NULL for a free-text event),
   `Description`, `Quantity` and `Notes`. For a typed event the server copies the type's
   name into `Description`, so renaming a type later doesn't rewrite history. A type with a
-  quantity needs a whole number ≥ 1; anything else must have no quantity (else `400`).
+  quantity needs a number ≥ 0.01 with at most 2 decimal places; anything else must have no
+  quantity (else `400`). Quantities (`Quantity` and `DefaultQuantity`) are decimals stored as
+  invariant-culture TEXT with trailing zeros dropped (`2`, `2.5`, `0.25`; migration 0006), so
+  whole numbers display as integers and fractional ones to at most 2 dp.
   `Text` is optional (blank is stored as `NULL`) and only allowed for a type with
   `HasText`; free-text events use `Description` instead. Only
   unarchived types of the caller can be logged. `Events.EventTypeId` is a foreign key,

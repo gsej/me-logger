@@ -7,7 +7,7 @@ public class EventTypeEntity
     public string Name { get; set; } = null!;
     public bool HasQuantity { get; set; }
     public string? QuantityLabel { get; set; }
-    public int? DefaultQuantity { get; set; }
+    public decimal? DefaultQuantity { get; set; }
     public bool HasText { get; set; }
     public string? TextLabel { get; set; }
     public int SortOrder { get; set; }

@@ -10,7 +10,7 @@ X-Api-Key: apikey
     "name": "Took laxative",
     "hasQuantity": true,
     "quantityLabel": "pills",
-    "defaultQuantity": 2
+    "defaultQuantity": 2.5
 }
 
 ### create an event type with a text field

@@ -26,9 +26,64 @@ public class DatabaseMigratorTests : IDisposable
             "Api.Migrations.0002_AddUserIsAdmin",
             "Api.Migrations.0003_AddManages",
             "Api.Migrations.0004_AddTags",
-            "Api.Migrations.0005_AddUserOidcSubject");
+            "Api.Migrations.0005_AddUserOidcSubject",
+            "Api.Migrations.0006_FractionalQuantities");
         Strings("SELECT name FROM pragma_table_info('EventTypes')").Should().Contain("Tags");
         Strings("SELECT name FROM pragma_table_info('Events')").Should().Contain("Tags");
+    }
+
+    [Fact]
+    public void Migrate_0006_RebuildsQuantitiesAsText_KeepingTheExistingRows()
+    {
+        // Bring a database to the schema before 0006: migrate fully, then put back the old
+        // tables (with whole-number quantity columns and rows) and forget 0006, so the next
+        // migration runs it again over them.
+        DatabaseMigrator.Migrate(ConnectionString);
+        Execute(ConnectionString, """
+            DROP TABLE Events;
+            DROP TABLE EventTypes;
+            CREATE TABLE EventTypes (
+                EventTypeId TEXT NOT NULL PRIMARY KEY,
+                UserId TEXT NOT NULL,
+                Name TEXT NOT NULL,
+                HasQuantity INTEGER NOT NULL DEFAULT 0,
+                QuantityLabel TEXT,
+                DefaultQuantity INTEGER,
+                HasText INTEGER NOT NULL DEFAULT 0,
+                TextLabel TEXT,
+                SortOrder INTEGER NOT NULL DEFAULT 0,
+                Archived INTEGER NOT NULL DEFAULT 0,
+                Tags TEXT NOT NULL DEFAULT '[]'
+            );
+            CREATE TABLE Events (
+                EventId TEXT NOT NULL PRIMARY KEY,
+                UserId TEXT NOT NULL,
+                OccurredAt TEXT NOT NULL,
+                EventTypeId TEXT REFERENCES EventTypes (EventTypeId),
+                Description TEXT NOT NULL,
+                Quantity INTEGER,
+                Text TEXT,
+                Notes TEXT,
+                Deleted INTEGER NOT NULL DEFAULT 0,
+                Tags TEXT NOT NULL DEFAULT '[]'
+            );
+            INSERT INTO EventTypes VALUES ('t1', 'alice', 'Took laxative', 1, 'pills', 2, 0, NULL, 0, 0, '[]');
+            INSERT INTO Events VALUES ('e1', 'alice', '2026-01-01T00:00:00.0000000Z', 't1', 'Took laxative', 3, NULL, NULL, 0, '[]');
+            INSERT INTO Events VALUES ('e2', 'alice', '2026-01-02T00:00:00.0000000Z', NULL, 'Headache', NULL, NULL, NULL, 0, '[]');
+            DELETE FROM SchemaVersions WHERE ScriptName LIKE '%0006_FractionalQuantities%';
+            """);
+
+        DatabaseMigrator.Migrate(ConnectionString);
+
+        Strings("SELECT DefaultQuantity || ':' || typeof(DefaultQuantity) FROM EventTypes").Should().Equal("2:text");
+        Strings("SELECT EventId || ':' || Quantity || ':' || typeof(Quantity) FROM Events WHERE Quantity IS NOT NULL")
+            .Should().Equal("e1:3:text");
+        // The foreign key still holds after the rebuild.
+        var act = () => Execute(ConnectionStrings.WithForeignKeys(ConnectionString), """
+            INSERT INTO Events (EventId, UserId, OccurredAt, EventTypeId, Description)
+            VALUES ('e3', 'alice', '2026-01-03T00:00:00Z', 'no-such-type', 'x')
+            """);
+        act.Should().Throw<SqliteException>();
     }
 
     [Fact]

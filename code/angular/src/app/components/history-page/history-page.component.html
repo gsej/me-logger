@@ -40,7 +40,7 @@
                 </span>
                 @if (event.quantity !== null) {
                   <span class="text-gray-900 whitespace-nowrap">
-                    × {{ event.quantity }}
+                    × {{ formatQuantity(event.quantity) }}
                     @if (event.eventTypeId && labels?.get(event.eventTypeId); as label) {
                       {{ label }}
                     }

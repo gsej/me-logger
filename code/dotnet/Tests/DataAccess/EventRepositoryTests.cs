@@ -44,6 +44,28 @@ public class EventRepositoryTests : IDisposable
     }
 
     [Fact]
+    public async Task AddThenGet_RoundTripsFractionalQuantities_StoredWithoutTrailingZeros()
+    {
+        var type = new EventTypeEntity
+        {
+            EventTypeId = Guid.NewGuid(), UserId = "alice", Name = "Ate", HasQuantity = true, DefaultQuantity = 0.50m,
+        };
+        await _eventTypes.AddAsync(type);
+        var entity = new EventEntity
+        {
+            EventId = Guid.NewGuid(), UserId = "alice", OccurredAt = DateTime.UtcNow,
+            EventTypeId = type.EventTypeId, Description = "Ate", Quantity = 2.25m,
+        };
+
+        await _events.AddAsync(entity);
+
+        (await _eventTypes.GetByIdAsync(type.EventTypeId, "alice"))!.DefaultQuantity.Should().Be(0.5m);
+        (await _events.GetByIdAsync(entity.EventId, "alice"))!.Quantity.Should().Be(2.25m);
+        StoredText("SELECT DefaultQuantity FROM EventTypes").Should().Be("0.5");
+        StoredText("SELECT Quantity FROM Events").Should().Be("2.25");
+    }
+
+    [Fact]
     public async Task GetAll_ReturnsTheUsersUndeletedEvents_NewestFirst()
     {
         var older = await AddFreeText("alice", new DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc));
@@ -66,6 +88,15 @@ public class EventRepositoryTests : IDisposable
         await _events.SoftDeleteAsync(bobs, "alice");
 
         (await _events.GetByIdAsync(bobs, "bob")).Should().NotBeNull();
+    }
+
+    private string StoredText(string sql)
+    {
+        using var connection = new Microsoft.Data.Sqlite.SqliteConnection($"Data Source={_dbPath}");
+        connection.Open();
+        var command = connection.CreateCommand();
+        command.CommandText = sql;
+        return (string)command.ExecuteScalar()!;
     }
 
     private async Task<Guid> AddFreeText(string userId, DateTime occurredAt)

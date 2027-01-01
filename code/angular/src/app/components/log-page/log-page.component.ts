@@ -11,7 +11,7 @@ import {
 import { AsyncPipe, NgTemplateOutlet } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { EventType, EventTypeService, describeError } from '../../services/event-type.service';
-import { EventService, NewEvent } from '../../services/event.service';
+import { EventService, NewEvent, formatQuantity } from '../../services/event.service';
 
 /** What has been typed for one row (an event type, or the free-text row) but not yet logged. */
 interface RowDraft {
@@ -157,7 +157,7 @@ export class LogPageComponent implements OnInit, OnDestroy {
 
   canLog(type: EventType): boolean {
     const draft = this.draft(type.eventTypeId, type);
-    return !draft.saving && (!type.hasQuantity || isWholeNumberFromOne(draft.quantity));
+    return !draft.saving && (!type.hasQuantity || isValidQuantity(draft.quantity));
   }
 
   logType(type: EventType): void {
@@ -171,7 +171,7 @@ export class LogPageComponent implements OnInit, OnDestroy {
     ];
     let label = text ? `${type.name} — ${text}` : type.name;
     if (type.hasQuantity) {
-      label += ` × ${draft.quantity}${type.quantityLabel ? ' ' + type.quantityLabel : ''}`;
+      label += ` × ${formatQuantity(draft.quantity!)}${type.quantityLabel ? ' ' + type.quantityLabel : ''}`;
     }
     if (tags.length > 0) {
       label += ` [${tags.join(', ')}]`;
@@ -237,6 +237,12 @@ function pad(n: number): string {
   return n.toString().padStart(2, '0');
 }
 
-function isWholeNumberFromOne(value: number | null): boolean {
-  return value !== null && Number.isInteger(value) && value >= 1;
+/** A quantity must be a number of at least 0.01, with at most 2 decimal places. */
+function isValidQuantity(value: number | null): boolean {
+  return (
+    value !== null &&
+    Number.isFinite(value) &&
+    value >= 0.01 &&
+    Math.abs(value * 100 - Math.round(value * 100)) < 1e-9
+  );
 }

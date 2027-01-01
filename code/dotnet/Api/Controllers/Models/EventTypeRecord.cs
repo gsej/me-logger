@@ -7,7 +7,7 @@ public record EventTypeRecord(
     string Name,
     bool HasQuantity,
     string? QuantityLabel,
-    int? DefaultQuantity,
+    decimal? DefaultQuantity,
     bool HasText,
     string? TextLabel,
     int SortOrder,

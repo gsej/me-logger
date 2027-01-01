@@ -7,7 +7,7 @@ public record EventRecord(
     DateTime OccurredAt,
     Guid? EventTypeId,
     string Description,
-    int? Quantity,
+    decimal? Quantity,
     string? Text,
     string? Notes,
     bool Deleted,

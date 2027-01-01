@@ -10,7 +10,8 @@ logged as free text. There is no reporting yet: this is just the data entry. Sta
 The app has three pages, swiped between:
 
 - **Log** — when (now, unless changed), then a row per event type: a quantity box for types
-  that have one (starting at the type's default, or empty if it has none), a text box for
+  that have one (whole or fractional, up to 2 decimal places; starting at the type's default, or
+  empty if it has none), a text box for
   types that have one (optional), an optional note, and a Log button. Below them, a free-text "Something else"
   row.
 - **History** — every event logged, newest first and grouped by day. An event logged in

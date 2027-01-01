@@ -36,7 +36,8 @@ public class EventsController : ControllerBase
 
     /// <summary>
     /// Logs an event of one of the user's (unarchived) event types, or a free-text event. A type
-    /// with a quantity needs a whole number of at least 1; anything else must have no quantity.
+    /// with a quantity needs a number of at least 0.01, with at most 2 decimal places; anything
+    /// else must have no quantity.
     /// Text is optional, and only for a type with a text input. Tags are optional, for either
     /// kind of event, and needn't be ones the type offers.
     /// </summary>
@@ -45,6 +46,8 @@ public class EventsController : ControllerBase
     {
         if (Tags.Check(request.Tags) is { } tagError)
             return BadRequest(tagError);
+        if (request.Quantity is { } quantity && decimal.Round(quantity, 2) != quantity)
+            return BadRequest("A quantity can have at most 2 decimal places.");
 
         string description;
         if (request.EventTypeId is { } eventTypeId)

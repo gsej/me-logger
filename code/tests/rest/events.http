@@ -22,7 +22,7 @@ X-Api-Key: apikey
 
 {
     "eventTypeId": "{{createType.response.body.eventTypeId}}",
-    "quantity": 2,
+    "quantity": 2.5,
     "text": "Senna",
     "notes": "after breakfast"
 }

@@ -11,7 +11,7 @@ namespace Api.Controllers.Models;
 public record CreateEventRequest(
     Guid? EventTypeId = null,
     [MaxLength(200)] string? Description = null,
-    [Range(1, int.MaxValue)] int? Quantity = null,
+    [Range(0.01, double.MaxValue)] decimal? Quantity = null,
     [MaxLength(200)] string? Text = null,
     [MaxLength(500)] string? Notes = null,
     DateTime? OccurredAt = null,

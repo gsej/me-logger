@@ -60,7 +60,7 @@
               <div class="text-xs text-gray-500">
                 @if (type.hasQuantity) {
                   Quantity{{ type.quantityLabel ? " (" + type.quantityLabel + ")" : "" }}{{
-                    type.defaultQuantity !== null ? ", default " + type.defaultQuantity : ""
+                    type.defaultQuantity !== null ? ", default " + formatQuantity(type.defaultQuantity) : ""
                   }}
                 } @else {
                   No quantity
@@ -167,13 +167,13 @@
       type="number"
       [id]="idPrefix + '-default'"
       [(ngModel)]="changes.defaultQuantity"
-      min="1"
-      step="1"
-      inputmode="numeric"
+      min="0.01"
+      step="0.01"
+      inputmode="decimal"
       class="w-24 px-3 py-2 border border-gray-300 rounded-md text-center focus:outline-none focus:ring-2 focus:ring-blue-500"
     />
-    @if (changes.defaultQuantity !== null && (changes.defaultQuantity < 1 || changes.defaultQuantity % 1 !== 0)) {
-      <p class="mt-1 text-xs text-red-600">A whole number, 1 or more</p>
+    @if (changes.defaultQuantity !== null && !validDefault(changes)) {
+      <p class="mt-1 text-xs text-red-600">A number greater than 0, with at most 2 decimal places</p>
     }
   }
   <label class="mt-3 flex items-center gap-2 text-sm text-gray-700">

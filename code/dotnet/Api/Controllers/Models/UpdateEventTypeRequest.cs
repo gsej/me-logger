@@ -12,7 +12,7 @@ public record UpdateEventTypeRequest(
     [MaxLength(50)] string? QuantityLabel,
     int SortOrder,
     bool Archived,
-    [Range(1, int.MaxValue)] int? DefaultQuantity = null,
+    [Range(0.01, double.MaxValue)] decimal? DefaultQuantity = null,
     bool HasText = false,
     [MaxLength(50)] string? TextLabel = null,
     IReadOnlyList<string>? Tags = null);

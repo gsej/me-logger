@@ -47,7 +47,7 @@ public class EventRepository
                 c.Parameters.AddWithValue("$occurredAt", ToUtc(entity.OccurredAt).ToString("O"));
                 c.Parameters.AddWithValue("$eventTypeId", entity.EventTypeId is { } typeId ? typeId.ToString() : DBNull.Value);
                 c.Parameters.AddWithValue("$description", entity.Description.Trim());
-                c.Parameters.AddWithValue("$quantity", (object?)entity.Quantity ?? DBNull.Value);
+                c.Parameters.AddWithValue("$quantity", DecimalValues.ToDb(entity.Quantity));
                 c.Parameters.AddWithValue("$text", (object?)TextValues.NullIfBlank(entity.Text) ?? DBNull.Value);
                 c.Parameters.AddWithValue("$notes", (object?)TextValues.NullIfBlank(entity.Notes) ?? DBNull.Value);
                 c.Parameters.AddWithValue("$deleted", entity.Deleted ? 1 : 0);
@@ -94,7 +94,7 @@ public class EventRepository
                 OccurredAt = ToUtc(DateTime.Parse(reader.GetString(2), CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind)),
                 EventTypeId = reader.IsDBNull(3) ? null : Guid.Parse(reader.GetString(3)),
                 Description = reader.GetString(4),
-                Quantity = reader.IsDBNull(5) ? null : reader.GetInt32(5),
+                Quantity = DecimalValues.FromDb(reader, 5),
                 Text = reader.IsDBNull(6) ? null : reader.GetString(6),
                 Notes = reader.IsDBNull(7) ? null : reader.GetString(7),
                 Deleted = reader.GetInt32(8) != 0,

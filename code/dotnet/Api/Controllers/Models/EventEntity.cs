@@ -7,7 +7,7 @@ public class EventEntity
     public DateTime OccurredAt { get; init; }
     public Guid? EventTypeId { get; init; }
     public string Description { get; init; } = null!;
-    public int? Quantity { get; init; }
+    public decimal? Quantity { get; init; }
     public string? Text { get; init; }
     public string? Notes { get; init; }
     public bool Deleted { get; set; }

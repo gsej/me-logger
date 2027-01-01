@@ -67,15 +67,46 @@ public class EventsApiTests : IDisposable
 
     [Theory]
     [InlineData(true, null)]   // a type with a quantity needs one
-    [InlineData(true, 0)]      // ... of at least 1
-    [InlineData(false, 1)]     // a type without a quantity takes none
-    public async Task LogWithTheWrongQuantity_ReturnsBadRequest(bool hasQuantity, int? quantity)
+    [InlineData(true, 0.0)]    // ... of at least 0.01
+    [InlineData(true, 0.001)]  // ... and at most 2 decimal places
+    [InlineData(true, 1.005)]
+    [InlineData(false, 1.0)]   // a type without a quantity takes none
+    public async Task LogWithTheWrongQuantity_ReturnsBadRequest(bool hasQuantity, double? quantity)
     {
         var type = await EventTypesApiTests.Create(_alice, new CreateEventTypeRequest("Type", hasQuantity));
 
-        var response = await _alice.PostAsJsonAsync("/api/events", new CreateEventRequest(type.EventTypeId, Quantity: quantity));
+        var response = await _alice.PostAsJsonAsync("/api/events", new CreateEventRequest(type.EventTypeId, Quantity: (decimal?)quantity));
 
         response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+    }
+
+    [Fact]
+    public async Task LogAFractionalQuantity_KeepsUpToTwoDecimalPlaces()
+    {
+        var type = await EventTypesApiTests.Create(_alice, new CreateEventTypeRequest("Drew up", true, "ml"));
+
+        var half = await Log(new CreateEventRequest(type.EventTypeId, Quantity: 2.5m));
+        var twoDp = await Log(new CreateEventRequest(type.EventTypeId, Quantity: 0.25m));
+        var whole = await Log(new CreateEventRequest(type.EventTypeId, Quantity: 3m));
+
+        half.Quantity.Should().Be(2.5m);
+        twoDp.Quantity.Should().Be(0.25m);
+        whole.Quantity.Should().Be(3m);
+        var events = await _alice.GetFromJsonAsync<List<EventRecord>>("/api/events");
+        events!.Select(e => e.Quantity).Should().Equal(3m, 0.25m, 2.5m);
+    }
+
+    [Fact]
+    public async Task LogAQuantityWithTrailingZeros_IsReturnedWithoutThem()
+    {
+        var type = await EventTypesApiTests.Create(_alice, new CreateEventTypeRequest("Drew up", true, "ml"));
+
+        var response = await _alice.PostAsJsonAsync("/api/events", new CreateEventRequest(type.EventTypeId, Quantity: 1.50m));
+
+        response.StatusCode.Should().Be(HttpStatusCode.Created);
+        (await response.Content.ReadAsStringAsync()).Should().Contain("\"quantity\":1.5");
+        var whole = await _alice.PostAsJsonAsync("/api/events", new CreateEventRequest(type.EventTypeId, Quantity: 2.00m));
+        (await whole.Content.ReadAsStringAsync()).Should().Contain("\"quantity\":2,");
     }
 
     [Theory]

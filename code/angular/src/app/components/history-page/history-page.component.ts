@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, OnInit, inject } from '@angular/core';
 import { AsyncPipe, DatePipe } from '@angular/common';
 import { map } from 'rxjs';
-import { EventService, LoggedEvent } from '../../services/event.service';
+import { EventService, LoggedEvent, formatQuantity } from '../../services/event.service';
 import { EventTypeService, describeError } from '../../services/event-type.service';
 
 interface DayGroup {
@@ -29,6 +29,7 @@ export class HistoryPageComponent implements OnInit {
   );
 
   deleteError: string | null = null;
+  readonly formatQuantity = formatQuantity;
 
   ngOnInit(): void {
     this.eventService.load();

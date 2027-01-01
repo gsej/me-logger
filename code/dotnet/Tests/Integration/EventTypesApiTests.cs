@@ -58,14 +58,40 @@ public class EventTypesApiTests : IDisposable
     }
 
     [Fact]
-    public async Task Create_WithADefaultQuantityBelowOne_ReturnsBadRequest()
+    public async Task Create_WithAFractionalDefaultQuantity_KeepsItAndRejectsMoreThan2DecimalPlaces()
     {
         var client = _factory.CreateClientWithKey(ApiTestFactory.AliceKey);
 
-        var response = await client.PostAsJsonAsync("/api/event-types",
-            new CreateEventTypeRequest("Took laxative", true, DefaultQuantity: 0));
+        var created = await Create(client, new CreateEventTypeRequest("Drew up", true, "ml", DefaultQuantity: 0.5m));
+        created.DefaultQuantity.Should().Be(0.5m);
 
-        response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        var tooPrecise = await client.PostAsJsonAsync("/api/event-types",
+            new CreateEventTypeRequest("Drew up more", true, "ml", DefaultQuantity: 1.005m));
+        tooPrecise.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+
+        var updated = await client.PutAsJsonAsync($"/api/event-types/{created.EventTypeId}",
+            new UpdateEventTypeRequest("Drew up", true, "ml", created.SortOrder, false, DefaultQuantity: 1.25m));
+        updated.StatusCode.Should().Be(HttpStatusCode.NoContent);
+        (await Get(client, created)).DefaultQuantity.Should().Be(1.25m);
+
+        var updateTooPrecise = await client.PutAsJsonAsync($"/api/event-types/{created.EventTypeId}",
+            new UpdateEventTypeRequest("Drew up", true, "ml", created.SortOrder, false, DefaultQuantity: 1.005m));
+        updateTooPrecise.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        (await Get(client, created)).DefaultQuantity.Should().Be(1.25m);
+    }
+
+    [Fact]
+    public async Task Create_WithADefaultQuantityBelowTheMinimum_ReturnsBadRequest()
+    {
+        var client = _factory.CreateClientWithKey(ApiTestFactory.AliceKey);
+
+        var zero = await client.PostAsJsonAsync("/api/event-types",
+            new CreateEventTypeRequest("Took laxative", true, DefaultQuantity: 0));
+        var tooSmall = await client.PostAsJsonAsync("/api/event-types",
+            new CreateEventTypeRequest("Took laxative", true, DefaultQuantity: 0.001m));
+
+        zero.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        tooSmall.StatusCode.Should().Be(HttpStatusCode.BadRequest);
     }
 
     [Fact]

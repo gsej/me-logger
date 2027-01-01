@@ -63,7 +63,7 @@ public class EventTypeRepository
         command.Parameters.AddWithValue("$name", entity.Name.Trim());
         command.Parameters.AddWithValue("$hasQuantity", entity.HasQuantity ? 1 : 0);
         command.Parameters.AddWithValue("$quantityLabel", (object?)TextValues.NullIfBlank(entity.QuantityLabel) ?? DBNull.Value);
-        command.Parameters.AddWithValue("$defaultQuantity", (object?)entity.DefaultQuantity ?? DBNull.Value);
+        command.Parameters.AddWithValue("$defaultQuantity", DecimalValues.ToDb(entity.DefaultQuantity));
         command.Parameters.AddWithValue("$hasText", entity.HasText ? 1 : 0);
         command.Parameters.AddWithValue("$textLabel", (object?)TextValues.NullIfBlank(entity.TextLabel) ?? DBNull.Value);
         command.Parameters.AddWithValue("$sortOrder", entity.SortOrder);
@@ -90,7 +90,7 @@ public class EventTypeRepository
                 Name = reader.GetString(2),
                 HasQuantity = reader.GetInt32(3) != 0,
                 QuantityLabel = reader.IsDBNull(4) ? null : reader.GetString(4),
-                DefaultQuantity = reader.IsDBNull(5) ? null : reader.GetInt32(5),
+                DefaultQuantity = DecimalValues.FromDb(reader, 5),
                 HasText = reader.GetInt32(6) != 0,
                 TextLabel = reader.IsDBNull(7) ? null : reader.GetString(7),
                 SortOrder = reader.GetInt32(8),

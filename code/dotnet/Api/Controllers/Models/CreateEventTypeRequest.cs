@@ -7,7 +7,7 @@ public record CreateEventTypeRequest(
     [Required, MaxLength(100)] string Name,
     bool HasQuantity = false,
     [MaxLength(50)] string? QuantityLabel = null,
-    [Range(1, int.MaxValue)] int? DefaultQuantity = null,
+    [Range(0.01, double.MaxValue)] decimal? DefaultQuantity = null,
     bool HasText = false,
     [MaxLength(50)] string? TextLabel = null,
     IReadOnlyList<string>? Tags = null);

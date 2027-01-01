@@ -42,6 +42,8 @@ public class EventTypesController : ControllerBase
             return BadRequest("Name is required.");
         if (Tags.Check(request.Tags) is { } tagError)
             return BadRequest(tagError);
+        if (request.DefaultQuantity is { } quantity && decimal.Round(quantity, 2) != quantity)
+            return BadRequest("A default quantity can have at most 2 decimal places.");
 
         var existing = await _eventTypeRepository.GetAllAsync(UserId, includeArchived: true);
         if (await NameInUseAsync(request.Name, null))
@@ -73,6 +75,8 @@ public class EventTypesController : ControllerBase
             return BadRequest("Name is required.");
         if (Tags.Check(request.Tags) is { } tagError)
             return BadRequest(tagError);
+        if (request.DefaultQuantity is { } quantity && decimal.Round(quantity, 2) != quantity)
+            return BadRequest("A default quantity can have at most 2 decimal places.");
 
         var entity = await _eventTypeRepository.GetByIdAsync(eventTypeId, UserId);
         if (entity == null)

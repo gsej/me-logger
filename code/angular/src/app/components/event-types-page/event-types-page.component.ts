@@ -3,6 +3,7 @@ import { AsyncPipe, NgTemplateOutlet } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { Observable, forkJoin, map } from 'rxjs';
 import { EventType, EventTypeChanges, EventTypeService, describeError } from '../../services/event-type.service';
+import { formatQuantity } from '../../services/event.service';
 
 /**
  * The add and edit forms: an event type's fields, with each tag in an object so its input can
@@ -48,6 +49,8 @@ export class EventTypesPageComponent implements OnInit {
     !this.busy && form.name.trim() !== '' && validDefault(form) && !hasRepeatedTag(form);
 
   readonly hasRepeatedTag = hasRepeatedTag;
+  readonly validDefault = validDefault;
+  readonly formatQuantity = formatQuantity;
 
   add(): void {
     if (!this.canSave(this.newType)) return;
@@ -180,8 +183,17 @@ function sameName(a: string, b: string): boolean {
   return a.trim().toLowerCase() === b.trim().toLowerCase();
 }
 
-/** A default quantity is optional, but if given must be a whole number of at least 1. */
+/**
+ * A default quantity is optional, but if given must be a number of at least 0.01, with at most
+ * 2 decimal places.
+ */
 export function validDefault(changes: Pick<EventTypeChanges, 'hasQuantity' | 'defaultQuantity'>): boolean {
   const value = changes.defaultQuantity;
-  return !changes.hasQuantity || value === null || (Number.isInteger(value) && value >= 1);
+  return (
+    !changes.hasQuantity ||
+    value === null ||
+    (Number.isFinite(value) &&
+      value >= 0.01 &&
+      Math.abs(value * 100 - Math.round(value * 100)) < 1e-9)
+  );
 }

@@ -30,6 +30,14 @@ export interface NewEvent {
   occurredAt?: string;
 }
 
+/**
+ * A quantity for display: whole numbers as integers (2), others with up to 2 decimal places and
+ * no trailing zeros (2.5, 0.25).
+ */
+export function formatQuantity(quantity: number): string {
+  return Number(quantity.toFixed(2)).toString();
+}
+
 /** The user's logged events, newest first. Logging or deleting one reloads the list. */
 @Injectable({ providedIn: 'root' })
 export class EventService {
